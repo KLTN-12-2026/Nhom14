@@ -7,6 +7,7 @@ from app.schemas.nguoi_dung import (
 )
 from app.services import quen_mat_khau as dich_vu
 from app.services.quen_mat_khau import (
+    GuiLaiQuaNhanhError,
     KhongTimThayEmailError,
     MaXacThucError,
 )
@@ -20,7 +21,7 @@ router = APIRouter(
 
 @router.post("/forgot-password")
 async def forgot_password(yeu_cau: QuenMatKhauRequest):
-    """Bước 1: tạo mã xác thực 6 số, hiệu lực 10 phút.
+    """Bước 1: tạo mã xác thực 6 số, hiệu lực 1 phút.
 
     Chưa cấu hình SMTP nên mã trả về trong response (demo) — FE hiển thị
     trực tiếp cho người dùng nhập ở bước 2.
@@ -29,6 +30,11 @@ async def forgot_password(yeu_cau: QuenMatKhauRequest):
         return await dich_vu.gui_ma_xac_thuc(yeu_cau.email)
     except KhongTimThayEmailError as error:
         raise HTTPException(status_code=404, detail=str(error))
+    except GuiLaiQuaNhanhError as error:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(error),
+        )
 
 
 @router.post("/verify-reset-code")

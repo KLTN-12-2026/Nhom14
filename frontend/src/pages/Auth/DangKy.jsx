@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthForm from "../../components/Auth/AuthForm";
 import Navbar from "../../components/Navbar/Navbar";
 import { tb } from "../../services/thongBaoService";
-import { register } from "../../services/authService";
+import { bamMatKhau } from "../../services/authService";
+import { guiMaDangKy, xacThucDangKy } from "../../services/dangKyXacThucService";
 
 const SLIDE_MS = 500;
 
@@ -11,6 +12,19 @@ export default function DangKy() {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Luồng đăng ký 2 bước: bước 1 gửi mã (chưa lưu DB), bước 2 nhập mã mới tạo user
+  const [dangXacThuc, setDangXacThuc] = useState(false);
+  const [payload, setPayload] = useState(null);
+  const [maXacNhan, setMaXacNhan] = useState("");
+  const [giayGuiLai, setGiayGuiLai] = useState(0);
+
+  useEffect(() => {
+    if (giayGuiLai <= 0) return undefined;
+    const id = window.setInterval(() => {
+      setGiayGuiLai((g) => (g > 0 ? g - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [giayGuiLai]);
 
   function goToLogin() {
     if (leaving) return;
@@ -59,10 +73,15 @@ export default function DangKy() {
       return;
     }
 
-    if (!/^[a-zA-Z0-9_.]{3,30}$/.test(tenTk)) {
-      tb.loiModal(
-        "Tên đăng nhập phải 3-30 ký tự, chỉ gồm chữ, số, dấu _ hoặc dấu chấm!"
-      );
+    // Tên đăng nhập: 5-25 ký tự, không dấu, không khoảng trống
+    if (tenTk.length < 5 || tenTk.length > 25) {
+      tb.loiModal("Tên đăng nhập phải từ 5 đến 25 ký tự!");
+      return;
+    }
+    // Chỉ cấm khoảng trống và dấu tiếng Việt — mọi ký tự đặc biệt khác
+    // (@, #, -, !...) đều được phép.
+    if (/\s/.test(tenTk) || /[À-ỹà-ỹđĐ]/.test(tenTk)) {
+      tb.loiModal("Tên đăng nhập không được chứa dấu cách hoặc dấu tiếng Việt!");
       return;
     }
 
@@ -86,8 +105,13 @@ export default function DangKy() {
       return;
     }
 
-    if (password.length < 8) {
-      tb.loiModal("Mật khẩu phải có ít nhất 8 ký tự!");
+    // Mật khẩu: 8-25 ký tự, không dấu, không khoảng trống
+    if (password.length < 8 || password.length > 25) {
+      tb.loiModal("Mật khẩu phải từ 8 đến 25 ký tự!");
+      return;
+    }
+    if (/\s/.test(password) || /[À-ỹà-ỹđĐ]/.test(password)) {
+      tb.loiModal("Mật khẩu không được chứa dấu cách hoặc dấu tiếng Việt!");
       return;
     }
 
@@ -98,27 +122,81 @@ export default function DangKy() {
 
     setSubmitting(true);
 
-    // Gửi đúng chuẩn tài liệu DB (collection nguoi_dung, snake_case):
-    // ho_ten, ten_tk, email, nam_sinh, gioi_tinh, dien_thoai, mat_khau
-    const result = await register({
-      ho_ten: formData.get("name"),
-      ten_tk: formData.get("username"),
-      email: formData.get("email"),
-      nam_sinh: formData.get("nam_sinh"),
-      gioi_tinh: formData.get("gioi_tinh"),
-      dien_thoai: formData.get("dien_thoai"),
-      mat_khau: password,
-    });
+    try {
+      // Băm mật khẩu ở FE — BE chỉ nhận hash trong payload tạm, không lưu
+      // plaintext và KHÔNG tạo tài khoản cho tới khi xác thực mã thành công.
+      const matKhauHash = await bamMatKhau(password);
+      const duLieu = {
+        ho_ten: hoTen,
+        ten_tk: tenTk,
+        email,
+        nam_sinh: namSinh,
+        gioi_tinh: String(formData.get("gioi_tinh") || ""),
+        dien_thoai: dienThoai,
+        mat_khau_hash: matKhauHash,
+      };
 
-    setSubmitting(false);
+      const result = await guiMaDangKy(duLieu);
 
-    if (!result.thanhCong) {
-      tb.loiModal(result.loi);
+      setPayload(duLieu);
+      setDangXacThuc(true);
+      setMaXacNhan("");
+      setGiayGuiLai(60);
+      tb.thanhCong(
+        result.da_gui_email
+          ? `Mã xác thực đã gửi tới ${result.email} (hiệu lực ${result.thoi_han_phut || 1} phút).`
+          : `Chưa cấu hình email — mã demo: ${result.ma_xac_thuc} (hiệu lực ${result.thoi_han_phut || 1} phút).`
+      );
+    } catch (error) {
+      tb.loiModal(error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Bước 2: nhập mã đúng -> BE mới insert tài khoản vào database
+  async function handleXacThuc(event) {
+    event.preventDefault();
+    if (!payload) return;
+    if (!maXacNhan.trim()) {
+      tb.loiModal("Vui lòng nhập mã xác thực!");
       return;
     }
 
-    tb.thanhCong("Đăng ký thành công! Vui lòng đăng nhập.");
-    navigate("/dang-nhap");
+    setSubmitting(true);
+    try {
+      await xacThucDangKy(payload.email, maXacNhan.trim());
+      setPayload(null);
+      navigate("/dang-nhap", {
+        state: {
+          thongBao: "Đăng ký thành công! Vui lòng đăng nhập bằng tài khoản mới.",
+        },
+      });
+    } catch (error) {
+      tb.loiModal(error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function guiLaiMa() {
+    if (!payload || giayGuiLai > 0 || submitting) return;
+    setSubmitting(true);
+    try {
+      const result = await guiMaDangKy(payload);
+      setMaXacNhan("");
+      setGiayGuiLai(60);
+      tb.thanhCong(
+        result.da_gui_email
+          ? `Mã mới đã gửi tới ${result.email}.`
+          : `Mã demo mới: ${result.ma_xac_thuc}.`
+      );
+    } catch (error) {
+      tb.loiModal(error.message);
+      if (error.statusCode === 429) setGiayGuiLai(60);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -200,6 +278,106 @@ export default function DangKy() {
           </div>
         </div>
       </main>
+
+      {/* Modal xác thực email — hiện sau khi bấm Đăng ký, thay cho panel Nhập mã */}
+      {dangXacThuc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !submitting) {
+              setDangXacThuc(false);
+              setPayload(null);
+              setMaXacNhan("");
+            }
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="Xác thực email đăng ký"
+            onSubmit={handleXacThuc}
+            className="w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl sm:p-8"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-amber-600">
+                  Bước cuối — xác thực email
+                </p>
+                <h2 className="mt-1 font-inknut text-2xl font-extrabold text-gray-900">
+                  Nhập mã xác thực
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDangXacThuc(false);
+                  setPayload(null);
+                  setMaXacNhan("");
+                }}
+                aria-label="Đóng"
+                className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="mt-3 text-sm leading-6 text-gray-500">
+              Mã đã được gửi tới <b className="text-gray-800">{payload?.email}</b>.
+              Nhập mã để hoàn tất — tài khoản sẽ được tạo sau khi mã đúng.
+            </p>
+
+            <label className="mt-5 block">
+              <span className="mb-1.5 block text-sm font-semibold text-gray-700">
+                Mã xác thực
+              </span>
+              <input
+                type="text"
+                value={maXacNhan}
+                onChange={(e) => setMaXacNhan(e.target.value)}
+                placeholder="Nhập mã xác nhận"
+                className="w-full rounded-xl border border-gray-200 bg-slate-50 px-4 py-2.5 text-sm outline-none transition focus:border-amber-400 focus:bg-white"
+              />
+            </label>
+
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-gray-500">
+                Mã có hiệu lực 1 phút.
+              </span>
+              <button
+                type="button"
+                onClick={guiLaiMa}
+                disabled={giayGuiLai > 0 || submitting}
+                className="text-xs font-bold text-amber-700 transition hover:text-amber-900 disabled:cursor-not-allowed disabled:text-gray-400"
+              >
+                {giayGuiLai > 0
+                  ? `Gửi lại sau ${giayGuiLai}s`
+                  : "Gửi lại mã"}
+              </button>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setDangXacThuc(false);
+                  setPayload(null);
+                  setMaXacNhan("");
+                }}
+                className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-600 transition hover:border-amber-400"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="rounded-xl bg-amber-400 px-6 py-2.5 text-sm font-extrabold text-gray-900 shadow-md transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? "Đang xử lý..." : "Xác nhận & tạo tài khoản"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

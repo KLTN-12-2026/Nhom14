@@ -1,6 +1,7 @@
 
 import secrets
 import string
+import uuid
 
 from bson import ObjectId
 from bson.decimal128 import Decimal128
@@ -381,6 +382,9 @@ async def tao_yeu_cau_nap_tien(
         "don_vi_tien_te": vi.get("don_vi_tien_te", "VND"),
         "trang_thai": "Cho_Xu_Ly",
         "ma_giao_dich": ma,
+        # Mã định danh yêu cầu — BE tự sinh, chỉ lưu DB để chống xử lý lặp
+        # (unique index ma_idempotency). Không trả về FE.
+        "ma_idempotency": str(uuid.uuid4()),
         "mo_ta": mo_ta.strip() or f"Nạp tiền vào ví (mã {ma})",
         "id_bai_dang": None,
         "ngay_tao": now,

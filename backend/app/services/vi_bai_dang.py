@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from app.config.database import database
 from app.config.tai_chinh import (
     TY_LE_PHI_HOAN_TRA,
+    TY_LE_PHI_HOAN_TRA_QUYEN_GOP,
     TY_LE_PHI_NEN_TANG,
     tinh_phi,
 )
@@ -66,6 +67,16 @@ class BaiDangChuaDuVonError(ViBaiDangError):
 class BaiDangChuaHetHanError(ViBaiDangError):
     """Bài chưa hết hạn — không thể hoàn trả."""
     pass
+
+
+class BaiDangDauTuError(ViBaiDangError):
+    """Bài Đầu Tư không dùng ví escrow: không giải ngân, không hoàn trả."""
+    pass
+
+
+def _la_dau_tu(bai_dang: dict) -> bool:
+    loai = str(bai_dang.get("loai_bai_dang", "")).lower()
+    return "đầu" in loai or "dau" in loai
 
 
 def _so(gia_tri, mac_dinh: float = 0.0) -> float:
@@ -220,6 +231,11 @@ async def giai_ngan(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
     id_object = ObjectId(id_bai_dang)
     bai_dang = await _doc_bai_dang(id_object)
 
+    if _la_dau_tu(bai_dang):
+        raise BaiDangDauTuError(
+            "Bài đăng đầu tư không dùng ví dự án — không có giao dịch ví."
+        )
+
     so_da_gop = _so(bai_dang.get("so_tien_da_gop"))
     muc_tieu = _so(bai_dang.get("muc_tieu"))
     tieu_de = bai_dang.get("tieu_de", "")
@@ -364,6 +380,11 @@ async def hoan_tra(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
     id_object = ObjectId(id_bai_dang)
     bai_dang = await _doc_bai_dang(id_object)
 
+    if _la_dau_tu(bai_dang):
+        raise BaiDangDauTuError(
+            "Bài đăng đầu tư không dùng ví dự án — không có giao dịch ví."
+        )
+
     so_da_gop = _so(bai_dang.get("so_tien_da_gop"))
     muc_tieu = _so(bai_dang.get("muc_tieu"))
     tieu_de = bai_dang.get("tieu_de", "")
@@ -395,8 +416,15 @@ async def hoan_tra(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
             "Ví dự án không còn tiền tạm giữ để hoàn trả."
         )
 
+    # Phí hoàn trả: Quyên góp 3%, Gọi vốn 5% (Đầu tư đã bị chặn ở trên)
+    loai_bai = str(bai_dang.get("loai_bai_dang", "")).lower()
+    ty_le_hoan = (
+        TY_LE_PHI_HOAN_TRA_QUYEN_GOP
+        if "quyên" in loai_bai or "quyen" in loai_bai
+        else TY_LE_PHI_HOAN_TRA
+    )
+
     # Quét 3 collection khoản góp của bài, hoàn từng người.
-    # Mỗi khoản: người góp nhận 95%, nền tảng giữ 5% phí xử lý hoàn trả.
     collection_gop = ["khoan_gop_von", "khoan_quyen_gop", "khoan_dau_tu"]
     loi_hoan: list = []
     so_khoan_hoan_thanh_cong = 0
@@ -415,7 +443,7 @@ async def hoan_tra(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
             if not id_nguoi_gop or so_tien_gop <= 0:
                 continue
 
-            phi_hoan_tra = tinh_phi(so_tien_gop, TY_LE_PHI_HOAN_TRA)
+            phi_hoan_tra = tinh_phi(so_tien_gop, ty_le_hoan)
             so_tien_hoan = round(so_tien_gop - phi_hoan_tra, 2)
 
             # Khoản đang Dang_Hoan_Tra = lần chạy trước có thể đã chuyển
@@ -481,7 +509,7 @@ async def hoan_tra(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
                     mo_ta=(
                         f"Hoàn tiền — dự án \"{tieu_de}\" hết hạn "
                         f"chưa đủ vốn (phí hoàn trả "
-                        f"{TY_LE_PHI_HOAN_TRA:.0%}: {phi_hoan_tra:,.0f} VND)"
+                        f"{ty_le_hoan:.0%}: {phi_hoan_tra:,.0f} VND)"
                     ),
                     id_bai_dang=str(id_object),
                     id_khoan_gop=str(khoan["_id"]),
@@ -526,7 +554,7 @@ async def hoan_tra(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
                     noi_dung=(
                         f"Dự án \"{tieu_de}\" đã hết hạn chưa đủ vốn. "
                         f"{so_tien_hoan:,.0f} VND đã hoàn lại vào ví của bạn "
-                        f"(phí xử lý hoàn trả {TY_LE_PHI_HOAN_TRA:.0%}: "
+                        f"(phí xử lý hoàn trả {ty_le_hoan:.0%}: "
                         f"{phi_hoan_tra:,.0f} VND)."
                     ),
                     loai_doi_tuong=f"bai_dang:{id_bai_dang}",
@@ -608,7 +636,7 @@ async def hoan_tra(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
                     f"Dự án \"{tieu_de}\" kết thúc chưa đạt mục tiêu. "
                     f"Tổng {tong_gop_da_hoan:,.0f} VND đã được hoàn lại "
                     f"cho người ủng hộ ({tong_net_da_hoan:,.0f} VND sau "
-                    f"phí xử lý {TY_LE_PHI_HOAN_TRA:.0%}: "
+                    f"phí xử lý {ty_le_hoan:.0%}: "
                     f"{tong_phi_hoan:,.0f} VND)."
                 ),
                 loai_doi_tuong=f"bai_dang:{id_bai_dang}",
@@ -625,7 +653,7 @@ async def hoan_tra(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
             "ly_do": (
                 f"Hoàn trả {so_nguoi_hoan} khoản; tổng góp "
                 f"{tong_gop_da_hoan:,.0f} VND; phí hoàn trả "
-                f"{TY_LE_PHI_HOAN_TRA:.0%} {tong_phi_hoan:,.0f} VND; "
+                f"{ty_le_hoan:.0%} {tong_phi_hoan:,.0f} VND; "
                 f"người góp thực nhận {tong_net_da_hoan:,.0f} VND"
             ),
             "ngay_tao": now,
@@ -638,6 +666,6 @@ async def hoan_tra(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
         "so_tien_hoan": round(tong_net_da_hoan, 2),
         "so_tien_gop_da_hoan": round(tong_gop_da_hoan, 2),
         "phi_hoan_tra": round(tong_phi_hoan, 2),
-        "ty_le_phi_hoan_tra": TY_LE_PHI_HOAN_TRA,
+        "ty_le_phi_hoan_tra": ty_le_hoan,
         "vi": await xem_vi(id_bai_dang),
     }

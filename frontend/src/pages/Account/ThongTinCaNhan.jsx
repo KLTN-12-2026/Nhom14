@@ -30,11 +30,11 @@ function ThongTinCaNhan() {
   const [form, setForm] = useState(() => {
     const current = getUser();
 
+    // Email KHÔNG nằm trong form — chỉ hiển thị (không được chỉnh sửa)
     return {
       ho_ten: current.ho_ten,
       nam_sinh: current.nam_sinh,
       gioi_tinh: current.gioi_tinh,
-      email: current.email,
       dien_thoai: current.dien_thoai,
     };
   });
@@ -60,7 +60,6 @@ function ThongTinCaNhan() {
           ho_ten: moi.ho_ten,
           nam_sinh: moi.nam_sinh,
           gioi_tinh: moi.gioi_tinh,
-          email: moi.email,
           dien_thoai: moi.dien_thoai,
         }));
         setNguonBe(true);
@@ -93,9 +92,7 @@ function ThongTinCaNhan() {
     // Dấu cách thừa ở đầu/cuối các ô text — báo bằng modal cho đồng bộ với
     // luồng Đăng ký/Đăng nhập (không âm thầm trim như trước).
     if (
-      ["ho_ten", "email", "dien_thoai"].some(
-        (k) => form[k] !== form[k].trim()
-      )
+      ["ho_ten", "dien_thoai"].some((k) => form[k] !== form[k].trim())
     ) {
       tb.loiModal(
         "Thông tin có chứa dấu cách thừa ở đầu hoặc cuối. Vui lòng kiểm tra lại!"
@@ -103,13 +100,8 @@ function ThongTinCaNhan() {
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      tb.loiModal("Email không hợp lệ (ví dụ: ten@gmail.com)!");
-      return;
-    }
-
-    if (!/^[0-9]{10,11}$/.test(form.dien_thoai)) {
-      tb.loiModal("Số điện thoại phải có 10 hoặc 11 chữ số!");
+    if (!/^[0-9]{10}$/.test(form.dien_thoai)) {
+      tb.loiModal("Số điện thoại phải gồm đúng 10 chữ số!");
       return;
     }
 
@@ -247,9 +239,6 @@ function ThongTinCaNhan() {
             <h2 className="font-inknut text-lg font-extrabold text-gray-900">
               📋 Biểu mẫu cập nhật
             </h2>
-            <p className="text-xs text-gray-400">
-              Tài khoản và Số dư chỉ xem, không sửa tại đây
-            </p>
           </div>
 
           <div>
@@ -309,12 +298,15 @@ function ThongTinCaNhan() {
               id="email"
               name="email"
               type="email"
-              placeholder="example@email.com"
-              value={form.email}
-              onChange={handleChange}
-              autoComplete="email"
-              className={inputClass}
+              value={user.email || ""}
+              readOnly
+              disabled
+              title="Email không được phép chỉnh sửa"
+              className={`${inputClass} cursor-not-allowed opacity-70`}
             />
+            <p className="mt-1 text-[11px] text-gray-400">
+              Email dùng để xác thực và khôi phục tài khoản — không thể thay đổi.
+            </p>
           </div>
 
           <div className="mt-4">

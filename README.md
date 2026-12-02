@@ -28,19 +28,31 @@ chi tiết xem [`backend/Readme.md`](backend/Readme.md).
 ### Người dùng
 - **Trang chủ**: giới thiệu nền tảng, dự án nổi bật, cách hoạt động + widget **trợ lý AI
   Rising Bot** (nút nổi góc phải, hội thoại nhiều lượt có nhớ ngữ cảnh)
-- **Tài khoản**: đăng ký, đăng nhập (JWT), quên mật khẩu **3 bước qua Gmail thật**
-  (mã 6 số, hiệu lực 10 phút), đổi mật khẩu, thông tin cá nhân (xem/sửa hồ sơ, xem số dư)
+- **Tài khoản**: đăng ký **2 bước** (nhập thông tin → xác thực email bằng mã 6 số
+  hiệu lực **1 phút**, gửi lại tối đa 1 lần/phút; tài khoản chỉ được tạo sau khi mã đúng),
+  đăng nhập (JWT, đẩy phiên cũ khi đăng nhập ở nơi khác), quên mật khẩu **3 bước qua Gmail thật**
+  (mã 6 số, hiệu lực 1 phút, gửi lại sau 60 giây), đổi mật khẩu, thông tin cá nhân
+  (sửa họ tên/năm sinh/giới tính/số điện thoại; **email và số dư chỉ xem**).
+  Quy tắc chung: tên tài khoản 5–25 ký tự, mật khẩu 8–25 ký tự, chỉ cấm dấu tiếng Việt
+  và khoảng trống (ký tự đặc biệt được phép), số điện thoại đúng 10 chữ số (không trùng).
 - **Hướng dẫn sau đăng nhập**: popup hướng dẫn nhanh xuất hiện sau khi đăng nhập; có
   tùy chọn "Không hiển thị lại trong 1 ngày" (lưu theo tài khoản).
 - **Bài đăng**: tạo bài mới (kèm chọn **loại bài đăng**), cập nhật/xóa bài, quản lý
   **Bài đăng của tôi**, xem danh sách bài công khai và chi tiết (ảnh, mô tả, tiến độ/hạn gây quỹ).
-  Hỗ trợ **nhiều ảnh** (tối đa 10, ảnh đầu là ảnh đại diện, lưu GridFS nên xem được từ
-  mọi máy) và đính kèm **tài liệu PDF**. Bài **Đầu Tư** chỉ hiển thị số tiền cần đầu tư và
-  hướng dẫn liên hệ trực tiếp.
-- **Ví Rising Idea**: nạp số dư qua **QR ngân hàng** (chờ admin xác nhận), xem lịch sử giao dịch
+  Danh sách sắp xếp mặc định theo **% tiến độ cao nhất**, có nhãn **đã giải ngân/đã hoàn trả**
+  trên thẻ bài. Hỗ trợ **nhiều ảnh** (tối đa 10, ảnh đầu là ảnh đại diện, lưu GridFS nên xem
+  được từ mọi máy) và đính kèm **tài liệu PDF**. Cập nhật bài: bài **đã có đóng góp** chỉ sửa
+  được tiêu đề/người tạo/mô tả/tài liệu/ảnh (không đổi mục tiêu & thời hạn); bài sau sửa được
+  đánh dấu **"Đã chỉnh sửa"** và xem lại lịch sử. Bài **Đầu Tư** chỉ hiển thị số vốn yêu cầu,
+  nhắc ghi thông tin liên hệ vào mô tả, **không có nút đầu tư/giao dịch ví** — hai bên tự liên lạc.
+- **Ví Rising Idea**: nạp số dư qua **QR ngân hàng** (chờ admin xác nhận), mỗi yêu cầu có
+  **mã giao dịch `NAP...`** (hiện trong lịch sử, admin thấy ở duyệt nạp/nhật ký) và mã định
+  danh chống lặp lưu riêng trong DB; tiền chỉ cộng sau khi admin duyệt.
 - **Góp vốn / Quyên góp**: góp bằng số dư ví (quy trình 3 bước: nhập tiền → xác nhận → hoàn tất),
   trừ ví, cập nhật tiến độ, ghi lịch sử; danh sách người ủng hộ gộp theo tài khoản (nhiều lần góp
-  chỉ hiện 1 người, cộng tổng số tiền). Bài **Đầu Tư** liên hệ trực tiếp, không qua luồng góp ví.
+  chỉ hiện 1 người, cộng tổng số tiền). Hoàn trả khi hết hạn chưa đủ vốn: **Gọi vốn phí 5%**,
+  **Quyên góp phí 3%**. Bài **Đầu Tư** liên hệ trực tiếp, không qua luồng góp ví (không hoàn trả
+  cũng không giải ngân).
 - **Tố cáo**: báo cáo bài vi phạm ngay trên trang chi tiết bài (chặn tố cáo trùng)
 - **Chuông thông báo**: nhận thông báo khi bài được duyệt/từ chối/bị ẩn, khi có người góp…
   (đánh dấu đã đọc từng thông báo hoặc tất cả)
@@ -54,7 +66,9 @@ chi tiết xem [`backend/Readme.md`](backend/Readme.md).
   Gọi vốn/Quyên góp (bài Đầu tư không dùng luồng này).
 - **Xử lý tố cáo**: nhận tố cáo mới (chuông thông báo), xử lý hợp lệ/vô lý — hợp lệ có thể
   ẩn bài, người tố cáo và chủ bài đều nhận thông báo.
-- **Quản lý người dùng**: gán vai trò, khóa/mở khóa tài khoản, xem nhật ký quản trị.
+- **Quản lý người dùng**: gán vai trò, khóa/mở khóa tài khoản (**gửi email báo lý do bị khóa /
+  báo khôi phục tới email đăng ký**), xem số bài bị ẩn/gỡ dưới icon avatar làm căn cứ quyết định,
+  xem nhật ký quản trị. Tố cáo có thêm lý do **"Sai loại bài đăng"** (admin vẫn gõ tự do ô lý do).
 
 > 📝 Khi backend **tắt**, frontend tự rơi về chế độ demo: dữ liệu mô phỏng trong localStorage,
 > đăng nhập/phân quyền giả lập trong trình duyệt — dùng cho mục đích trình diễn giao diện.

@@ -9,7 +9,7 @@ import {
   capNhatBaiDang,
 } from '../../services/postService';
 import { tb } from '../../services/thongBaoService';
-import { layMaBaiDang, tachIdBaiTuDuongDan } from '../../services/contributionService';
+import { layMaBaiDang, tachIdBaiTuDuongDan, layDanhSachGop } from '../../services/contributionService';
 import { uploadTaiLieu } from '../../services/taiLieuService';
 
 export default function CapNhatBaiDang() {
@@ -135,6 +135,10 @@ export default function CapNhatBaiDang() {
                 initialData={post}
                 onSubmit={handleUpdate}
                 submitLabel="Lưu thay đổi"
+                daCoGop={
+                  layDanhSachGop(layMaBaiDang(post)).length > 0 ||
+                  Number(post.raised || post.so_tien_da_gop || 0) > 0
+                }
               />
             </div>
           </section>

@@ -1,4 +1,6 @@
 
+import asyncio
+
 from bson import ObjectId
 from datetime import datetime, timezone
 
@@ -13,6 +15,33 @@ class KhongTimThayNguoiDungError(Exception):
 class ThaoTacKhongHopLeError(Exception):
     """Ví dụ: khóa chính mình, thiếu vai trò, thao tác trên chính mình."""
     pass
+
+
+def _noi_dung_email_trang_thai(ho_ten: str, la_khoa: bool, ly_do: str) -> str:
+    if la_khoa:
+        return f"""
+        <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;
+                    padding:24px;border:1px solid #eee;border-radius:12px">
+          <h2 style="color:#dc2626">Rising Idea — Thông báo khóa tài khoản</h2>
+          <p>Xin chào <b>{ho_ten}</b>,</p>
+          <p>Tài khoản của bạn đã bị khóa do phát hiện hành vi vi phạm quy định
+             của hệ thống (spam, nội dung bài đăng vi phạm hoặc từ 3 bài đăng
+             bị ẩn/gỡ).</p>
+          <p><b>Lý do:</b> {ly_do or 'Vi phạm quy định của hệ thống.'}</p>
+          <p>Nếu bạn cho rằng đây là nhầm lẫn, vui lòng liên hệ quản trị viên
+             để được kiểm tra lại.</p>
+        </div>
+        """
+    return f"""
+        <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;
+                    padding:24px;border:1px solid #eee;border-radius:12px">
+          <h2 style="color:#059669">Rising Idea — Khôi phục tài khoản</h2>
+          <p>Xin chào <b>{ho_ten}</b>,</p>
+          <p>Sau khi điều tra và xác minh, chúng tôi xác nhận tài khoản của bạn
+             không vi phạm. Tài khoản đã được <b>mở khóa</b> và bạn có thể đăng
+             nhập bình thường.</p>
+        </div>
+        """
 
 
 def _iso(thoi_gian):
@@ -114,7 +143,13 @@ async def lay_danh_sach_nguoi_dung(tim_kiem: str | None = None) -> list:
     ket_qua = []
     async for nguoi_dung in cursor:
         vai_tro = await _vai_tro_cua(nguoi_dung["_id"])
-        ket_qua.append(_chuan_hoa(nguoi_dung, vai_tro))
+        item = _chuan_hoa(nguoi_dung, vai_tro)
+        # Số bài bị ẩn/gỡ — chỉ admin thấy (endpoint này yêu cầu quyền admin)
+        item["so_bai_bi_an"] = await database["bai_dang"].count_documents({
+            "id_nguoi_dang": nguoi_dung["_id"],
+            "trang_thai": {"$in": ["Da_An", "Da_Xoa"]},
+        })
+        ket_qua.append(item)
 
     return ket_qua
 
@@ -205,6 +240,29 @@ async def _doi_trang_thai(
         f"nguoi_dung:{ten_tk}",
         ly_do,
     )
+
+    # Gửi email tới đúng địa chỉ người dùng dùng để đăng ký — báo lý do bị
+    # khóa / báo đã khôi phục. Lỗi gửi mail không được làm hỏng thao tác.
+    try:
+        from app.config import email as email_config
+
+        email_nhan = (nguoi_dung.get("email") or "").strip()
+        if email_config.da_cau_hinh() and email_nhan:
+            la_khoa = trang_thai_moi == "Bi_Khoa"
+            await asyncio.to_thread(
+                email_config.gui_email,
+                email_nhan,
+                f"{email_config.TEN_UNG_DUNG} — "
+                + ("Thông báo khóa tài khoản" if la_khoa
+                   else "Khôi phục tài khoản"),
+                _noi_dung_email_trang_thai(
+                    nguoi_dung.get("ho_ten", "bạn"),
+                    la_khoa,
+                    ly_do,
+                ),
+            )
+    except Exception as error:
+        print(f"[nguoi_dung_admin] Gui email that bai: {error!r}")
 
     return {"ten_tk": ten_tk, "trang_thai": trang_thai_moi}
 

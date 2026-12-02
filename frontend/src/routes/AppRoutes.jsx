@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import HuongDanPopup from '../components/Common/HuongDanPopup';
+import HetPhienGuard from '../components/Common/HetPhienGuard';
 import TrangChu from '../pages/TrangChu';
 import DangKy from '../pages/Auth/DangKy';
 import DangNhap from '../pages/Auth/DangNhap';
@@ -27,6 +28,7 @@ export default function AppRoutes() {
   return (
     <BrowserRouter>
       <HuongDanPopup />
+      <HetPhienGuard />
       <Routes>
         {/* Trang công khai */}
         <Route path="/" element={<TrangChu />} />

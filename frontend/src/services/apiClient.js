@@ -69,6 +69,11 @@ export async function goiApi(path, { method = 'GET', body, token = true, thoiGia
       du_lieu?.detail || `Lỗi máy chủ (${response.status})`
     );
     error.statusCode = response.status;
+
+    // Phiên bị đẩy do đăng nhập ở nơi khác -> báo FE dọn session.
+    if (response.status === 401 && du_lieu?.detail === "Het_Phien") {
+      window.dispatchEvent(new Event("rising-idea:het-phien"));
+    }
     throw error;
   }
 
@@ -105,6 +110,11 @@ export async function goiApiForm(path, form, { thoiGian = 30000 } = {}) {
       du_lieu?.detail || `Lỗi máy chủ (${response.status})`
     );
     error.statusCode = response.status;
+
+    // Phiên bị đẩy do đăng nhập ở nơi khác -> báo FE dọn session.
+    if (response.status === 401 && du_lieu?.detail === "Het_Phien") {
+      window.dispatchEvent(new Event("rising-idea:het-phien"));
+    }
     throw error;
   }
   return du_lieu;

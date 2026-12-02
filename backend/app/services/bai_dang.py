@@ -19,6 +19,20 @@ BUCKET_ANH = AsyncGridFSBucket(database, bucket_name="hinh_anh_bai_dang")
 # Thư mục ảnh cũ (trước khi chuyển GridFS) — vẫn phục vụ để không gãy ảnh.
 MEDIA_DIR = Path(__file__).resolve().parents[2] / "media"
 
+# Bài đã phát sinh đóng góp: KHÔNG được đổi mục tiêu / thời hạn
+_COL_GOP = ("khoan_gop_von", "khoan_quyen_gop", "khoan_dau_tu")
+
+
+class BaiDaCoGopError(Exception):
+    """Bài đã có người góp -> chỉ được sửa các thông tin giới hạn."""
+
+
+async def _bai_da_co_gop(id_bai: ObjectId) -> bool:
+    for ten in _COL_GOP:
+        if await database[ten].find_one({"id_bai_dang": id_bai}):
+            return True
+    return False
+
 _TIEN_TO_DATA_URL = "data:image/"
 
 
@@ -159,6 +173,7 @@ def _chuan_hoa(
         "id": str(doc["_id"]),
         "loai_bai_dang": doc.get("loai_bai_dang", ""),
         "tieu_de": doc.get("tieu_de", ""),
+        "da_chinh_sua": bool(doc.get("da_chinh_sua", False)),
         # Ghép tên tại thời điểm đọc (bai_dang vẫn chỉ lưu id_nguoi_dang):
         # truy vấn trang chi tiết/danh sách thêm bảng tên người dùng theo id,
         # ai xem (kể cả tài khoản thường) cũng thấy tên người đăng.
@@ -411,6 +426,15 @@ async def cap_nhat_bai_dang(id_bai_dang: str, du_lieu: dict,
             id_bai_dang, id_nguoi_hien_tai=id_nguoi_dang
         )
 
+    # Bài đã có đóng góp -> giữ nguyên mục tiêu & thời hạn (kể cả FE có gửi)
+    if await _bai_da_co_gop(bai_dang["_id"]):
+        khoa = {"muc_tieu", "thoi_gian_bat_dau", "thoi_gian_ket_thuc"}
+        if khoa.intersection(du_lieu_moi):
+            raise BaiDaCoGopError(
+                "Bài đăng đã phát sinh đóng góp — chỉ có thể cập nhật tiêu đề, "
+                "người tạo, mô tả, tài liệu chi tiết và ảnh dự án."
+            )
+
     if "thoi_gian_bat_dau" in du_lieu_moi:
         du_lieu_moi["thoi_gian_bat_dau"] = _date_to_datetime(
             du_lieu_moi["thoi_gian_bat_dau"]
@@ -439,7 +463,10 @@ async def cap_nhat_bai_dang(id_bai_dang: str, du_lieu: dict,
     if bat_dau and ket_thuc and bat_dau >= ket_thuc:
         raise ValueError("Thời gian kết thúc phải sau thời gian bắt đầu.")
 
-    du_lieu_moi["ngay_cap_nhat"] = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    du_lieu_moi["ngay_cap_nhat"] = now
+    # Đánh dấu bài đã từng chỉnh sửa để FE hiện nhãn "Đã chỉnh sửa"
+    du_lieu_moi["da_chinh_sua"] = True
 
     # Sửa bài sau khi duyệt -> phải duyệt lại (PB08 ràng buộc)
     if bai_dang["trang_thai"] == "Da_Duyet":
@@ -450,6 +477,16 @@ async def cap_nhat_bai_dang(id_bai_dang: str, du_lieu: dict,
         {"_id": bai_dang["_id"]},
         {"$set": du_lieu_moi}
     )
+
+    # Ghi vết chỉnh sửa vào lich_su_duyet_bai để xem lại lịch sử (dùng chung
+    # timeline với duyệt/từ chối/ẩn/hiện trên trang quản trị)
+    await database["lich_su_duyet_bai"].insert_one({
+        "id_bai_dang": bai_dang["_id"],
+        "id_nguoi_duyet": id_nguoi_dang,
+        "hanh_dong": "Cap_Nhat",
+        "ly_do": "Người gọi vốn cập nhật nội dung bài đăng.",
+        "ngay_tao": now,
+    })
 
     if "hinh_anh" in du_lieu:
         await _luu_hinh_anh(

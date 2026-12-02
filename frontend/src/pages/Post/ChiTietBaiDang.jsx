@@ -14,7 +14,7 @@ import { getPostById } from "../../services/postService";
 import { taoToCao, LY_DO_TO_CAO } from "../../services/toCaoService";
 import { tb } from "../../services/thongBaoService";
 import { themThongBao } from "../../services/chuongService";
-import { ghiNhatKyQuanLy } from "../../services/adminService";
+import { ghiNhatKyQuanLy, docLichSuDuyetBai } from "../../services/adminService";
 import { layDanhSachTaiLieu, urlTaiLieu } from "../../services/taiLieuService";
 import {
   giaiNgan as giaiNganBE,
@@ -102,6 +102,8 @@ const ChiTietBaiDang = () => {
   // Modal "đã đạt mục tiêu" hiện TRƯỚC khi mở màn ủng hộ khi dự án đã
   // đủ tiền mà chưa giải ngân (hỏi người dùng có muốn tiếp tục ủng hộ)
   const [moHoanThanh, setMoHoanThanh] = useState(false);
+  // Lịch sử chỉnh sửa/duyệt của bài (hiện khi bấm "Xem lịch sử")
+  const [lichSuSua, setLichSuSua] = useState(null);
 
   const baiDangCache = useMemo(
     () => timBaiDang(),
@@ -537,6 +539,21 @@ const ChiTietBaiDang = () => {
   }
 
   // Mở modal báo cáo — cần đăng nhập (to_cao_bai_dang bắt buộc id_nguoi_to_cao)
+  async function xemLichSuSua() {
+    const ma = layMaBaiDang(baiDang);
+    if (!ma) return;
+    setLichSuSua({ dangTai: true, danhSach: [] });
+    try {
+      const ketQua = await docLichSuDuyetBai(ma);
+      setLichSuSua({
+        dangTai: false,
+        danhSach: Array.isArray(ketQua?.lich_su) ? ketQua.lich_su : [],
+      });
+    } catch {
+      setLichSuSua({ dangTai: false, danhSach: [] });
+    }
+  }
+
   const handleMoToCao = () => {
     if (!isLoggedIn()) {
       navigate("/dang-nhap", {
@@ -699,13 +716,52 @@ const ChiTietBaiDang = () => {
 
             {/* Nội dung mô tả */}
             <section className="mt-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">
-                Về dự án
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">
+                  Về dự án
+                </h2>
+                {baiDang.da_chinh_sua && (
+                  <button
+                    type="button"
+                    onClick={xemLichSuSua}
+                    className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-700 transition hover:bg-amber-200"
+                  >
+                    ✏️ Đã chỉnh sửa · Xem lịch sử
+                  </button>
+                )}
+              </div>
 
               <p className="mt-3 whitespace-pre-line text-sm leading-8 text-gray-700">
                 {layNoiDung(baiDang)}
               </p>
+
+              {/* Timeline lịch sử chỉnh sửa/duyệt */}
+              {lichSuSua && (
+                <div className="mt-4 rounded-xl border border-gray-100 bg-slate-50 p-4">
+                  <p className="mb-2 text-xs font-bold text-gray-700">
+                    Lịch sử chỉnh sửa / duyệt bài
+                  </p>
+                  {lichSuSua.dangTai ? (
+                    <p className="text-xs text-gray-500">Đang tải...</p>
+                  ) : lichSuSua.danhSach.length ? (
+                    <ul className="space-y-1.5">
+                      {lichSuSua.danhSach.map((dong, i) => (
+                        <li key={dong.id || i} className="text-xs text-gray-600">
+                          <b>{dong.hanh_dong}</b>
+                          {dong.ly_do ? ` — ${dong.ly_do}` : ""}
+                          <span className="ml-1 text-gray-400">
+                            {dong.ngay_tao
+                              ? new Date(dong.ngay_tao).toLocaleString("vi-VN")
+                              : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-gray-500">Chưa có lịch sử.</p>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* Tài liệu dự án — đặt ngay sau mô tả, trước danh sách góp vốn /
@@ -969,7 +1025,7 @@ const ChiTietBaiDang = () => {
                       </>
                     )}
 
-                    {/* Quy tắc tài chính: phí hoàn trả 5% khi dự án thất bại */}
+                    {/* Phí hoàn trả theo loại bài: Quyên góp 3%, Gọi vốn 5% */}
                     {Number(viHienTai.phi_hoan_tra) > 0 && (
                       <>
                         <div className="flex justify-between gap-2">
@@ -1108,40 +1164,51 @@ const ChiTietBaiDang = () => {
                 </p>
               )}
 
-              {/* Nút hành động theo loại bài — khối amber đậm khớp trang chủ */}
-              <button
-                type="button"
-                onClick={handleHoTro}
-                disabled={khoaUngHo}
-                title={
-                  viDaGiaiNgan
-                    ? "Dự án đã được giải ngân — không nhận ủng hộ thêm"
-                    : viDaHoanTra
-                      ? "Dự án đã hoàn trả tiền cho người ủng hộ — không nhận ủng hộ thêm"
-                      : undefined
-                }
-                className={`mt-5 w-full rounded-2xl px-6 py-3.5 text-sm font-extrabold shadow-md ring-2 transition ${
-                  khoaUngHo
-                    ? "cursor-not-allowed bg-slate-300 text-slate-500 ring-slate-300/40"
-                    : "bg-amber-400 text-gray-900 ring-amber-500/30 hover:scale-[1.02] hover:bg-amber-300 hover:shadow-lg active:scale-100"
-                }`}
-              >
-                {viDaGiaiNgan
-                  ? "✅ Đã giải ngân — không nhận ủng hộ"
-                  : viDaHoanTra
-                    ? "↩ Đã hoàn trả — không nhận ủng hộ"
-                    : loaiInfo.actionLabel}
-              </button>
+              {/* Bài ĐẦU TƯ chỉ hiển thị thông tin — KHÔNG có nút hành động,
+                  hệ thống không xử lý giao dịch; hai bên tự liên lạc qua
+                  thông tin liên hệ ghi trong phần mô tả. */}
+              {loaiInfo.value === "invest" ? (
+                <p className="mt-5 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-center text-xs leading-6 text-violet-700">
+                  ℹ️ Bài đăng này chỉ để giới thiệu cơ hội đầu tư. Hệ thống
+                  không nhận tiền hay trung gian giao dịch — nhà đầu tư và
+                  người gọi vốn tự liên lạc qua thông tin trong phần mô tả.
+                </p>
+              ) : (
+                <>
+                  {/* Nút hành động cho Góp vốn / Quyên góp */}
+                  <button
+                    type="button"
+                    onClick={handleHoTro}
+                    disabled={khoaUngHo}
+                    title={
+                      viDaGiaiNgan
+                        ? "Dự án đã được giải ngân — không nhận ủng hộ thêm"
+                        : viDaHoanTra
+                          ? "Dự án đã hoàn trả tiền cho người ủng hộ — không nhận ủng hộ thêm"
+                          : undefined
+                    }
+                    className={`mt-5 w-full rounded-2xl px-6 py-3.5 text-sm font-extrabold shadow-md ring-2 transition ${
+                      khoaUngHo
+                        ? "cursor-not-allowed bg-slate-300 text-slate-500 ring-slate-300/40"
+                        : "bg-amber-400 text-gray-900 ring-amber-500/30 hover:scale-[1.02] hover:bg-amber-300 hover:shadow-lg active:scale-100"
+                    }`}
+                  >
+                    {viDaGiaiNgan
+                      ? "✅ Đã giải ngân — không nhận ủng hộ"
+                      : viDaHoanTra
+                        ? "↩ Đã hoàn trả — không nhận ủng hộ"
+                        : loaiInfo.actionLabel}
+                  </button>
 
-              <p className="mt-3 text-center text-[11px] leading-5 text-gray-400">
-                {loaiInfo.value === "invest"
-                  ? "Đầu tư được kết nối trực tiếp qua nhóm phát triển."
-                  : khoaUngHo
-                    ? viDaGiaiNgan
-                      ? "Dự án đã được giải ngân — nút ủng hộ đã khóa."
-                      : "Dự án đã hoàn trả tiền — nút ủng hộ đã khóa."
-                    : "Mọi đóng góp được ghi nhận minh bạch trong danh sách."}
-              </p>
+                  <p className="mt-3 text-center text-[11px] leading-5 text-gray-400">
+                    {khoaUngHo
+                      ? viDaGiaiNgan
+                        ? "Dự án đã được giải ngân — nút ủng hộ đã khóa."
+                        : "Dự án đã hoàn trả tiền — nút ủng hộ đã khóa."
+                      : "Mọi đóng góp được ghi nhận minh bạch trong danh sách."}
+                  </p>
+                </>
+              )}
 
               {/* Nút hỏi AI: mở Rising Bot + tự gửi yêu cầu đánh giá dự án */}
               <button

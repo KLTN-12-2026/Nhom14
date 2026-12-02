@@ -170,8 +170,19 @@ export default function QuanLyNguoiDung() {
                 <tr key={n.ten_tk} className="border-t border-slate-100 hover:bg-slate-50">
                   <td className="p-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-amber-300 to-violet-400 font-bold text-gray-900 shadow-sm">
-                        {n.ho_ten ? n.ho_ten.charAt(0).toUpperCase() : '?'}
+                      <div className="relative">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-amber-300 to-violet-400 font-bold text-gray-900 shadow-sm">
+                          {n.ho_ten ? n.ho_ten.charAt(0).toUpperCase() : '?'}
+                        </div>
+                        {/* Số bài bị ẩn/gỡ — chỉ trang admin (quyền admin) thấy */}
+                        {Number(n.so_bai_bi_an || 0) > 0 && (
+                          <span
+                            title={`${n.so_bai_bi_an} bài đăng bị ẩn/gỡ`}
+                            className="absolute -bottom-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-white"
+                          >
+                            {n.so_bai_bi_an}
+                          </span>
+                        )}
                       </div>
                       <div>
                         <p className="font-semibold">{n.ho_ten || n.ten_tk}</p>

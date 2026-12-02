@@ -37,8 +37,9 @@ export async function giaiNgan(postId) {
 }
 
 // Admin hoàn trả tiền cho từng người góp (bài hết hạn chưa đủ vốn).
-// Mỗi khoản hoàn 95%, nền tảng giữ 5% phí xử lý. Response có
-// so_tien_hoan (tổng NET), phi_hoan_tra, so_tien_gop_da_hoan (GROSS).
+// Phí hoàn trả theo loại bài: Quyên góp 3%, Gọi vốn/Đầu tư 5%.
+// Response có so_tien_hoan (tổng NET), phi_hoan_tra,
+// so_tien_gop_da_hoan (GROSS) và ty_le_phi_hoan_tra.
 export async function hoanTra(postId) {
   return goiApi(
     `/api/admin/bai-dang/${encodeURIComponent(postId)}/vi/hoan-tra`,

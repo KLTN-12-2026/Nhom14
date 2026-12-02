@@ -36,24 +36,15 @@ export default function DangNhap() {
 
     const formData = new FormData(event.currentTarget);
 
-    // Kiểm tra thủ trước khi gửi — báo lỗi bằng modal popup (tự tắt sau
-    // vài giây hoặc bấm OK), cụ thể theo từng trường hợp thiếu dữ liệu.
+    // Đăng nhập là xác thực danh tính, KHÔNG validate định dạng ở FE:
+    // mọi ca sai (trống, sai chính tả, có dấu...) đều báo 1 câu chung để
+    // không lộ định dạng/tồn tại của tài khoản. Rule 5-25 / 8-25, không
+    // dấu / không space chỉ áp dụng ở trang Đăng ký.
     const taiKhoan = String(formData.get("account") || "").trim();
     const matKhau = String(formData.get("password") || "");
 
-    if (!taiKhoan) {
-      tb.loiModal("Bạn chưa nhập tài khoản!");
-      return;
-    }
-
-    // Tên tài khoản không được chứa dấu cách ở giữa (vd "ten tk")
-    if (/\s/.test(taiKhoan)) {
-      tb.loiModal("Tên tài khoản không được chứa dấu cách!");
-      return;
-    }
-
-    if (!matKhau) {
-      tb.loiModal("Bạn chưa nhập mật khẩu!");
+    if (!taiKhoan || !matKhau) {
+      tb.loiModal("Sai tên người dùng hoặc mật khẩu, yêu cầu nhập lại.");
       return;
     }
 

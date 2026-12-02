@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.schemas.bai_dang import BaiDangCreate, BaiDangUpdate
 from app.services import bai_dang as dich_vu
 from app.services.bai_dang import (
+    BaiDaCoGopError,
     KhongCoQuyenBaiDangError,
     KhongTimThayBaiDangError,
 )
@@ -104,6 +105,8 @@ async def cap_nhat_bai_dang(
         raise HTTPException(status_code=404, detail=str(error))
     except KhongCoQuyenBaiDangError as error:
         raise HTTPException(status_code=403, detail=str(error))
+    except BaiDaCoGopError as error:
+        raise HTTPException(status_code=400, detail=str(error))
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

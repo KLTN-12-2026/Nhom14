@@ -49,6 +49,15 @@ async def get_current_user(
     if not user:
         raise unauthorized
 
+    # Đăng nhập ở nơi khác làm tăng user.phien -> token cũ hết phiên
+    phien_token = payload.get("phien")
+    if phien_token is not None and int(phien_token) != int(user.get("phien", 0)):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Het_Phien",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return user
 
 

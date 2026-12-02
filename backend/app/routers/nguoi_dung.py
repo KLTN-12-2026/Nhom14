@@ -78,16 +78,13 @@ async def login(user_data: NguoiDungLogin):
     except InvalidCredentialsError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Tên tài khoản hoặc mật khẩu không chính xác."
+            detail="Sai tên người dùng hoặc mật khẩu, yêu cầu nhập lại."
         )
 
     except TaiKhoanBiKhoaError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "Tài khoản của bạn đã bị khóa. "
-                "Vui lòng liên hệ quản trị viên để biết thêm chi tiết."
-            )
+            detail="Tài khoản không thể sử dụng. Vui lòng liên hệ quản trị viên."
         )
 
 

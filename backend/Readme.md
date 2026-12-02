@@ -355,3 +355,45 @@ Database mặc định `crowdfunding_db` (đổi được bằng biến `DATABAS
   localStorage. Các lỗi nghiệp vụ thật của BE (sai mật khẩu, thiếu số dư, tố cáo trùng…)
   được hiển thị thẳng cho người dùng.
 - Xem tổng quan dự án tại [`README.md`](../README.md) ở thư mục gốc
+
+## 8. Cập nhật 02/12/2026 - v1
+
+Tổng hợp các thay đổi backend trong đợt này (đ đã được push lên `main` cùng commit):
+
+**Xác thực & tài khoản**
+- `POST /api/auth/dang-ky/gui-ma` + `POST /api/auth/dang-ky/xac-thuc`: đăng ký 2 bước,
+  payload tạm lưu trong `quen_mat_khau` với `loai="dang_ky"`, **chỉ insert user khi mã đúng**;
+  mã 6 số hạn **1 phút**, dùng **1 lần**, gửi lại chặn 60 giây (429). Dùng lại Gmail SMTP
+  (`config/email.py`) nên không cần biến môi trường mới.
+- `POST /api/auth/forgot-password`: mã khôi phục giảm từ 10 → **1 phút** + chặn gửi lại 60 giây.
+- Mật khẩu (đăng ký / đổi / đặt lại) thống nhất **8–25 ký tự**, cấm dấu tiếng Việt & khoảng
+  trống (ký tự đặc biệt hợp lệ). `change_password` vẫn chặn trùng mật khẩu cũ.
+- `get_current_user`: token JWT mang claim `phien`; mỗi lần đăng nhập tăng `user.phien` →
+  **phiên cũ trên mọi thiết bị bị từ chối** (`401 {"detail":"Het_Phien"}`). FE có
+  `HetPhienGuard` dọn session + mở modal.
+- Khóa/mở khóa tài khoản giờ **gửi email** (lý do bị khóa / báo đã khôi phục) tới đúng
+  `nguoi_dung.email`; lỗi gửi mail chỉ log, không làm hỏng thao tác.
+- `GET /api/admin/nguoi-dung` trả thêm `so_bai_bi_an` (đếm bài `Da_An`/`Da_Xoa`).
+
+**Bài đăng**
+- `PUT /api/bai-dang/{id}`: bài **đã có khoản góp** (`khoan_gop_von`/`khoan_quyen_gop`/
+  `khoan_dau_tu`) bị từ chối 400 nếu cố đổi `muc_tieu`/`thoi_gian_*`; mỗi lần cập nhật ghi
+  `da_chinh_sua = true` + một dòng `hanh_dong: "Cap_Nhat"` trong `lich_su_duyet_bai`.
+- `GET /api/admin/bai-dang/{id}/lich-su-duyet` dùng chung timeline cho duyệt/từ chối/ẩn/hiện/
+  **cập nhật**. FE hiển thị nút "Đã chỉnh sửa · Xem lịch sử".
+- `hoan_tra`: phí theo loại bài — **Quyên góp 3%** (`TY_LE_PHI_HOAN_TRA_QUYEN_GOP`),
+  **Gọi vốn 5%**; bài **Đầu Tư bị chặn hoàn toàn** khỏi giải ngân/hoàn trả (`409`).
+- Tài liệu PDF đính kèm lưu qua collection `tai_lieu_bai_dang` + GridFS `fs`
+  (`POST/GET /api/bai-dang/{id}/tai-lieu`, `GET /api/tai-lieu/{id}/tai`, `DELETE ...`).
+
+**Ví / nạp tiền**
+- `tao_yeu_cau_nap_tien` lưu thêm `ma_idempotency` (UUID4, **unique index**) cạnh
+  `ma_giao_dich` — không trả về FE, dùng để chống xử lý lặp. Collection `giao_dich` cần
+  2 index unique: `ma_giao_dich`, `ma_idempotency`.
+- Lịch sử giao dịch FE hiển thị `Mã giao dịch: NAP...` thay cho dòng mô tả mặc định.
+
+**Khác**
+- FAQ lưu tĩnh ở FE (`/tai-nguyen/faq`), modal hướng dẫn carousel 6 bước, dropdown
+  "Tài nguyên" không mũi tên. Migration ảnh cũ: `scripts/migrate_anh_media_sang_gridfs.py`
+  (chạy idempotent, bỏ qua ảnh đã là ObjectId GridFS).
+- Kiểm tra saupull: `eslint` 0 lỗi, `vite build` OK, BE import **50 routes**.

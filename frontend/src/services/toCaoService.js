@@ -30,6 +30,7 @@ export const LY_DO_TO_CAO = [
   'Hành vi lừa đảo, quyên góp trái phép',
   'Hình ảnh / nội dung vi phạm thuần phong',
   'Nghi vấn vi phạm bản quyền, thương hiệu',
+  'Sai loại bài đăng',
   'Lý do khác',
 ];
 

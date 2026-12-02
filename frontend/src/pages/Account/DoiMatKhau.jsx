@@ -64,8 +64,14 @@ function DoiMatKhau() {
       return;
     }
 
-    if (form.matKhauMoi.length < 8) {
-      setLoi("Mật khẩu mới phải có ít nhất 8 ký tự!");
+    // Đồng bộ rule đăng ký: 8-25 ký tự, chỉ cấm dấu tiếng Việt & khoảng
+    // trống — ký tự đặc biệt (@, #, -, !...) được phép.
+    if (form.matKhauMoi.length < 8 || form.matKhauMoi.length > 25) {
+      setLoi("Mật khẩu mới phải từ 8 đến 25 ký tự!");
+      return;
+    }
+    if (/\s/.test(form.matKhauMoi) || /[À-ỹà-ỹđĐ]/.test(form.matKhauMoi)) {
+      setLoi("Mật khẩu mới không được chứa dấu cách hoặc dấu tiếng Việt!");
       return;
     }
 

@@ -16,9 +16,11 @@ MONEY_MAX_GOP = 500_000_000.0
 # Chủ dự án nhận 97%, nền tảng giữ 3%.
 TY_LE_PHI_NEN_TANG = 0.03
 
-# Phí xử lý hoàn trả: trừ trên từng khoản góp khi dự án thất bại.
-# Người góp nhận lại 95%, nền tảng giữ 5%.
+# Phí xử lý hoàn trả khi dự án thất bại (trừ trên từng khoản góp):
+# - Gọi vốn cộng đồng: người góp nhận 95%, nền tảng giữ 5%.
+# - Quyên góp: người góp nhận 97%, nền tảng giữ 3%.
 TY_LE_PHI_HOAN_TRA = 0.05
+TY_LE_PHI_HOAN_TRA_QUYEN_GOP = 0.03
 
 
 def lam_tron_tien(so_tien: float) -> float:

@@ -69,10 +69,9 @@ export default function AuthForm({
             name="username"
             placeholder="Tên đăng nhập (chữ, số, _ hoặc .)"
             autoComplete="username"
-            minLength={kiemTraHTML ? 3 : undefined}
-            maxLength={30}
-            pattern={kiemTraHTML ? "[a-zA-Z0-9_.]+" : undefined}
-            title="Chỉ gồm chữ, số, dấu _ hoặc dấu chấm"
+            minLength={5}
+            maxLength={25}
+            title="5-25 ký tự, không dấu, không khoảng trống"
             required={kiemTraHTML}
           />
 

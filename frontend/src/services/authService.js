@@ -6,6 +6,7 @@ import {
   LOI_KHONG_KET_NOI,
   coToken,
   goiApi,
+  layToken,
   luuToken,
 } from './apiClient';
 
@@ -79,7 +80,7 @@ const SEED_ACCOUNTS = [
 
 const LOI_DANG_NHAP = 'Tên đăng nhập/email hoặc mật khẩu không chính xác!';
 
-async function bamMatKhau(matKhau) {
+export async function bamMatKhau(matKhau) {
   if (!globalThis.crypto?.subtle) {
     throw new Error(
       'Trình duyệt cần chạy trên localhost hoặc https để xử lý mật khẩu.'
@@ -169,7 +170,24 @@ export function getSession() {
 }
 
 export function isLoggedIn() {
-  return getSession() !== null;
+  if (!getSession()) return false;
+
+  // Token hết hạn -> coi như chưa đăng nhập (chặn truy cập route protected)
+  const token = layToken();
+  if (token) {
+    try {
+      const payload = JSON.parse(
+        atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
+      );
+      if (payload.exp && Date.now() >= payload.exp * 1000) {
+        logout();
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function isAdmin() {
@@ -235,7 +253,10 @@ export async function dongBoVaiTro() {
 export async function login(taiKhoan, matKhau) {
   const key = String(taiKhoan || '').trim().toLowerCase();
   if (!key || !matKhau) {
-    return { thanhCong: false, loi: 'Vui lòng nhập đầy đủ thông tin!' };
+    return {
+      thanhCong: false,
+      loi: 'Sai tên người dùng hoặc mật khẩu, yêu cầu nhập lại.',
+    };
   }
 
   // ---- ƯU TIÊN: đăng nhập qua BE (MongoDB Atlas + JWT) ----
@@ -300,9 +321,13 @@ export async function login(taiKhoan, matKhau) {
       JSON.stringify({ ten_tk: user.ten_tk || taiKhoan.trim(), role })
     );
     return { thanhCong: true, role, tu_be: true };
-  } catch {
+  } catch (beError) {
+    // BE trả lỗi thật (401 sai tk/mk, 403 tài khoản khóa...) -> trả thẳng
+    // message của BE cho modal, KHÔNG rơi về demo làm sai thông báo.
+    if (beError.message !== LOI_KHONG_KET_NOI) {
+      return { thanhCong: false, loi: beError.message };
+    }
     // KHONG_KET_NOI -> BE chưa chạy, rơi về chế độ cục bộ bên dưới.
-    // BE trả 401/4xx vẫn thử cục bộ nốt (email đăng nhập chỉ có ở local).
   }
 
   // ---- DỰ PHÒNG: chế độ demo cục bộ (BE không chạy) ----
@@ -355,16 +380,30 @@ export async function register({
     return { thanhCong: false, loi: 'Vui lòng nhập đầy đủ thông tin!' };
   }
 
-  // Ràng buộc khớp BE (NguoiDungRegister): ten_tk 3-50, mat_khau >= 8
-  if (!/^[a-zA-Z0-9_.]{3,30}$/.test(ten)) {
+  // Đăng ký: ten_tk 5-25, chỉ cấm dấu tiếng Việt & khoảng trống —
+  // ký tự đặc biệt khác (@, #, -, !...) được phép.
+  if (
+    ten.length < 5 ||
+    ten.length > 25 ||
+    /\s/.test(ten) ||
+    /[À-ỹà-ỹđĐ]/.test(ten)
+  ) {
     return {
       thanhCong: false,
-      loi: 'Tên đăng nhập gồm 3-30 ký tự: chữ, số, dấu _ hoặc dấu chấm.',
+      loi: 'Tên đăng nhập phải từ 5 đến 25 ký tự, không dấu, không khoảng trống.',
     };
   }
 
-  if (mat_khau.length < 8) {
-    return { thanhCong: false, loi: 'Mật khẩu phải có ít nhất 8 ký tự!' };
+  if (
+    mat_khau.length < 8 ||
+    mat_khau.length > 25 ||
+    /\s/.test(mat_khau) ||
+    /[À-ỹà-ỹđĐ]/.test(mat_khau)
+  ) {
+    return {
+      thanhCong: false,
+      loi: 'Mật khẩu phải từ 8 đến 25 ký tự, không dấu, không khoảng trống.',
+    };
   }
 
   // Bắt buộc theo DB: nam_sinh (Date) hợp lệ, trên 10 tuổi (giống trang hồ sơ)

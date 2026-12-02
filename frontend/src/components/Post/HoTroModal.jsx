@@ -422,7 +422,8 @@ function HoTroModal({ post, soDu, onClose, onSuccess }) {
             <p className="mt-3 rounded-lg border border-sky-100 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-800">
               Khoản góp được giữ trong ví dự án. Dự án đủ vốn: chủ dự án nhận
               97% khi giải ngân (phí nền tảng 3%). Dự án hết hạn chưa đủ vốn:
-              bạn được hoàn lại 95% (phí xử lý hoàn trả 5%).
+              bạn được hoàn lại {loaiLaDon ? "97% (phí 3%)" : "95% (phí 5%)"}
+              — phí xử lý hoàn trả áp dụng theo loại bài đăng.
             </p>
 
             {loi && (

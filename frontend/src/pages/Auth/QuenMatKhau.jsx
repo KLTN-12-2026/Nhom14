@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import Navbar from "../../components/Navbar/Navbar";
@@ -32,10 +32,20 @@ const QuenMatKhau = () => {
   const [kieuThongBao, setKieuThongBao] = useState("loi"); // loi | xanh
   const [thanhCong, setThanhCong] = useState(false);
   const [dangGui, setDangGui] = useState(false);
+  // Gửi lại mã: chỉ được bấm sau 60 giây (khớp chặn 429 của BE)
+  const [giayGuiLai, setGiayGuiLai] = useState(0);
+
+  useEffect(() => {
+    if (giayGuiLai <= 0) return undefined;
+    const id = window.setInterval(() => {
+      setGiayGuiLai((g) => (g > 0 ? g - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [giayGuiLai]);
 
   const hienThiThanhCong = thanhCong; // bước 3 xong: thanh tiến trình đầy
 
-  // Bước 1: gửi yêu cầu -> BE tạo mã 6 số (hiệu lực 10 phút)
+  // Bước 1: gửi yêu cầu -> BE tạo mã 6 số (hiệu lực 1 phút)
   const guiEmail = async () => {
     if (!email.trim()) {
       setThongBao("Vui lòng nhập Email.");
@@ -57,25 +67,55 @@ const QuenMatKhau = () => {
       // Gmail SMTP cấu hình xong: mã gửi qua email, KHÔNG hiện mã
       if (ket_qua.da_gui_email) {
         setThongBao(
-          `Mã xác nhận đã được gửi tới ${ket_qua.email} (hiệu lực ${ket_qua.thoi_han_phut || 10} phút). Kiểm tra hộp thư — nếu không thấy, xem cả thư mục Spam.`
+          `Mã xác nhận đã được gửi tới ${ket_qua.email} (hiệu lực ${ket_qua.thoi_han_phut || 1} phút). Kiểm tra hộp thư — nếu không thấy, xem cả thư mục Spam.`
         );
       } else {
         // Chưa cấu hình SMTP: BE trả mã để demo
         setThongBao(
-          `Chưa cấu hình gửi email — mã demo: ${ket_qua.ma_xac_thuc} (hiệu lực ${ket_qua.thoi_han_phut || 10} phút)`
+          `Chưa cấu hình gửi email — mã demo: ${ket_qua.ma_xac_thuc} (hiệu lực ${ket_qua.thoi_han_phut || 1} phút)`
         );
       }
       setKieuThongBao("xanh");
       setBuocHienTai(2);
+      setMaXacNhan("");
+      setGiayGuiLai(60);
     } catch (error) {
       if (beChuaSanSang(error)) {
         // Demo cục bộ: không kiểm tra email thật
         setThongBao("");
         setBuocHienTai(2);
+        setGiayGuiLai(60);
       } else {
         setThongBao(error.message);
         setKieuThongBao("loi");
       }
+    } finally {
+      setDangGui(false);
+    }
+  };
+
+  // Gửi lại mã — BE chặn nếu chưa đủ 60 giây (429). Nút FE cũng bị khóa
+  // trong thời gian đếm ngược để người dùng không bấm liên tục.
+  const guiLaiMa = async () => {
+    if (giayGuiLai > 0 || dangGui) return;
+    setDangGui(true);
+    try {
+      const ket_qua = await goiApi("/api/auth/forgot-password", {
+        method: "POST",
+        body: { email: email.trim() },
+      });
+      setThongBao(
+        ket_qua.da_gui_email
+          ? `Mã mới đã được gửi tới ${ket_qua.email} (hiệu lực ${ket_qua.thoi_han_phut || 1} phút).`
+          : `Mã demo mới: ${ket_qua.ma_xac_thuc} (hiệu lực ${ket_qua.thoi_han_phut || 1} phút)`
+      );
+      setKieuThongBao("xanh");
+      setMaXacNhan("");
+      setGiayGuiLai(60);
+    } catch (error) {
+      setThongBao(error.message);
+      setKieuThongBao("loi");
+      if (error.statusCode === 429) setGiayGuiLai(60);
     } finally {
       setDangGui(false);
     }
@@ -118,8 +158,12 @@ const QuenMatKhau = () => {
       return;
     }
 
-    if (matKhauMoi.length < 8) {
-      setThongBao("Mật khẩu phải có ít nhất 8 ký tự.");
+    if (matKhauMoi.length < 8 || matKhauMoi.length > 25) {
+      setThongBao("Mật khẩu phải từ 8 đến 25 ký tự.");
+      return;
+    }
+    if (/\s/.test(matKhauMoi) || /[À-ỹà-ỹđĐ]/.test(matKhauMoi)) {
+      setThongBao("Mật khẩu không được chứa dấu cách hoặc dấu tiếng Việt.");
       return;
     }
 
@@ -276,6 +320,22 @@ const QuenMatKhau = () => {
                     placeholder="Nhập mã xác nhận đã gửi qua email"
                     className={inputClass}
                   />
+
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-gray-500">
+                      Mã có hiệu lực 1 phút.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={guiLaiMa}
+                      disabled={giayGuiLai > 0 || dangGui}
+                      className="text-xs font-bold text-amber-700 transition hover:text-amber-900 disabled:cursor-not-allowed disabled:text-gray-400"
+                    >
+                      {giayGuiLai > 0
+                        ? `Gửi lại sau ${giayGuiLai}s`
+                        : "Gửi lại mã"}
+                    </button>
+                  </div>
                 </label>
               )}
 

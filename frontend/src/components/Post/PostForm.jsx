@@ -67,6 +67,7 @@ export default function PostForm({
   initialData,
   onSubmit,
   submitLabel = 'Lưu bài đăng',
+  daCoGop = false,
 }) {
   // Khởi tạo form một lần từ initialData. Trang cập nhật truyền key={post.id}
   // nên khi đổi bài đăng, component được tạo lại với dữ liệu mới —
@@ -171,6 +172,15 @@ export default function PostForm({
   function handleSubmit(event) {
     event.preventDefault();
     setError('');
+
+    // Bài đã có đóng góp: bỏ hẳn mục tiêu/thời hạn khỏi payload (BE cũng chặn)
+    if (daCoGop) {
+      const duLieuChoPhep = { ...form };
+      delete duLieuChoPhep.goal;
+      delete duLieuChoPhep.deadline;
+      onSubmit({ ...duLieuChoPhep, tepTaiLieu });
+      return;
+    }
 
     const goal = Number(form.goal);
 
@@ -279,6 +289,17 @@ export default function PostForm({
           {form.description.length}/5000 ký tự
         </p>
 
+        {/* Bài Đầu Tư: không tạo text field riêng cho thông tin liên hệ —
+            chỉ nhắc nhở tự nhiên ngay dưới phần mô tả */}
+        {form.type === 'invest' && (
+          <p
+            role="note"
+            className="mt-3 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs leading-5 text-violet-700"
+          >
+            Hãy thêm thông tin liên hệ vào mô tả để nhà đầu tư có thể liên hệ với bạn.
+          </p>
+        )}
+
         {/* Tài liệu đính kèm: bổ sung cho phần mô tả, chỉ nhận PDF */}
         <div className="mt-4 rounded-xl border border-dashed border-gray-300 bg-slate-50/60 p-4">
           <label
@@ -318,7 +339,10 @@ export default function PostForm({
           htmlFor="goal"
           className="mb-2 block text-sm font-semibold text-gray-800"
         >
-          Mục tiêu gây quỹ (VNĐ) <span className="text-red-500">*</span>
+          {form.type === 'invest'
+            ? 'Số vốn yêu cầu (VNĐ)'
+            : 'Mục tiêu gây quỹ (VNĐ)'}{" "}
+          <span className="text-red-500">*</span>
         </label>
         <input
           id="goal"
@@ -328,8 +352,13 @@ export default function PostForm({
           autoComplete="off"
           value={form.goal}
           onChange={handleChange}
-          required
-          placeholder="Ví dụ: 50000000"
+          required={!daCoGop}
+          disabled={daCoGop}
+          placeholder={
+            form.type === 'invest'
+              ? 'Ví dụ: 1000000000'
+              : 'Ví dụ: 50000000'
+          }
           className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-yellow-500 focus:ring-2 focus:ring-yellow-100"
         />
         {form.goal && (
@@ -344,7 +373,7 @@ export default function PostForm({
           htmlFor="deadline"
           className="mb-2 block text-sm font-semibold text-gray-800"
         >
-          Hạn gây quỹ <span className="text-red-500">*</span>
+          Hạn gây quỹ {!daCoGop && <span className="text-red-500">*</span>}
         </label>
         <input
           id="deadline"
@@ -353,9 +382,15 @@ export default function PostForm({
           value={form.deadline}
           onChange={handleChange}
           min={new Date().toLocaleDateString('en-CA')}
-          required
-          className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-yellow-500 focus:ring-2 focus:ring-yellow-100"
+          required={!daCoGop}
+          disabled={daCoGop}
+          className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-yellow-500 focus:ring-2 focus:ring-yellow-100 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
         />
+        {daCoGop && (
+          <p className="mt-1 text-xs text-amber-700">
+            Bài đã phát sinh đóng góp — mục tiêu và thời hạn không thể thay đổi.
+          </p>
+        )}
       </div>
 
       <div>

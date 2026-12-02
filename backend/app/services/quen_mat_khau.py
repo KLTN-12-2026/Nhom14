@@ -11,7 +11,14 @@ from app.utils.security import hash_password, verify_password
 # Collection quen_mat_khau theo tài liệu database (06_ProjectDatabase):
 #   _id, id_nguoi_dung (ref nguoi_dung._id), ma_xac_thuc,
 #   thoi_han (TTL Index), thoi_diem_su_dung (nullable), ngay_tao
-THOI_HAN_PHUT = 10
+THOI_HAN_PHUT = 1  # mã có hiệu lực 1 phút (theo yêu cầu)
+
+# Khoảng cách tối thiểu giữa 2 lần gửi mã — gửi lại tối đa 1 lần/phút
+GUI_LAI_GIAY = 60
+
+
+class GuiLaiQuaNhanhError(Exception):
+    """Yêu cầu gửi lại mã khi chưa đủ 1 phút kể từ lần gửi trước."""
 
 
 class KhongTimThayEmailError(Exception):
@@ -83,7 +90,7 @@ async def _tim_yeu_cau_hop_le(nguoi_dung: dict, ma_xac_thuc: str) -> dict:
 
 
 async def gui_ma_xac_thuc(email: str) -> dict:
-    """Bước 1: tạo mã 6 số cho email, hiệu lực 10 phút.
+    """Bước 1: tạo mã 6 số cho email, hiệu lực 1 phút.
 
     Đã cấu hình SMTP -> gửi mã qua email, KHÔNG trả mã trong response.
     Chưa cấu hình / Gmail gửi lỗi -> rơi về chế độ demo: mã trả về trong
@@ -92,6 +99,20 @@ async def gui_ma_xac_thuc(email: str) -> dict:
     nguoi_dung = await _tim_nguoi_dung_theo_email(email)
 
     now = datetime.now(timezone.utc)
+
+    # Chỉ được gửi lại sau đúng 1 phút kể từ lần gửi gần nhất
+    yeu_cau_cu = await database["quen_mat_khau"].find_one(
+        {"id_nguoi_dung": nguoi_dung["_id"]},
+        sort=[("ngay_tao", -1)],
+    )
+    if yeu_cau_cu:
+        tao_cu = _gio_quoc_te(yeu_cau_cu.get("ngay_tao"))
+        if tao_cu and (now - tao_cu).total_seconds() < GUI_LAI_GIAY:
+            con_lai = int(GUI_LAI_GIAY - (now - tao_cu).total_seconds())
+            raise GuiLaiQuaNhanhError(
+                f"Vui lòng đợi {con_lai} giây nữa để gửi lại mã xác thực."
+            )
+
     ma = _sinh_ma()
 
     # Chỉ mã mới nhất có hiệu lực

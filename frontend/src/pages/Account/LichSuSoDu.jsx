@@ -206,7 +206,18 @@ export default function LichSuSoDu() {
                       </span>
                     </td>
                     <td className="max-w-[280px] p-4 text-slate-600">
-                      {g.mo_ta || "—"}
+                      {g.ma_giao_dich ? (
+                        <span className="font-semibold text-slate-700">
+                          Mã giao dịch: {g.ma_giao_dich}
+                        </span>
+                      ) : (
+                        g.mo_ta || "—"
+                      )}
+                      {g.ma_giao_dich && g.mo_ta && (
+                        <span className="mt-0.5 block text-xs text-slate-400">
+                          {g.mo_ta}
+                        </span>
+                      )}
                       {g.ly_do_tu_choi ? (
                         <span className="mt-1 block text-xs text-rose-600">
                           Lý do: {g.ly_do_tu_choi}

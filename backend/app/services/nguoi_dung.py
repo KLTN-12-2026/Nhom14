@@ -34,9 +34,10 @@ async def register_user(user_data: dict) -> dict:
     # FE báo modal, BE cũng chặn để API trực tiếp không lọt dữ liệu rác.
     ten = str(user_data.get("ten_tk") or "").strip()
     mail = str(user_data.get("email") or "").strip()
-    if not ten or any(c.isspace() for c in ten):
+    # Chỉ cấm khoảng trống và dấu tiếng Việt — ký tự đặc biệt khác hợp lệ
+    if not ten or any(c.isspace() for c in ten) or re.search(r"[À-ỹà-ỹđĐ]", ten):
         raise ThongTinKhongHopLeError(
-            "Tên tài khoản không được chứa dấu cách!"
+            "Tên tài khoản không được chứa dấu cách hoặc dấu tiếng Việt!"
         )
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", mail):
         raise ThongTinKhongHopLeError(
@@ -68,7 +69,8 @@ async def register_user(user_data: dict) -> dict:
         "dien_thoai": user_data["dien_thoai"],
         "email": user_data["email"],
         "ten_tk": user_data["ten_tk"],
-        "mat_khau": hash_password(user_data["mat_khau"]),
+        "mat_khau": user_data.get("mat_khau_hash")
+        or hash_password(user_data["mat_khau"]),
         "trang_thai": "Hoat_Dong",
         "ngay_tao": now,
         "ngay_cap_nhat": now
@@ -100,11 +102,20 @@ async def login_user(ten_tk: str, mat_khau: str):
         raise InvalidCredentialsError()
 
     # PB17: tài khoản bị khóa không cho đăng nhập vào hệ thống
-    if user.get("trang_thai", "Hoat_Dong") == "Bi_Khoa":
+    if user.get("trang_thai", "Hoat_Dong") in ("Bi_Khoa", "Vo_Hieu_Hoa"):
         raise TaiKhoanBiKhoaError()
 
+    # Mỗi lần đăng nhập tăng "phien" — phiên cũ (mọi thiết bị) sẽ bị từ chối
+    # bởi get_current_user khi so sánh số trong token với số trong DB.
+    phien_moi = int(user.get("phien", 0)) + 1
+    await collection.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"phien": phien_moi}},
+    )
+
     token = create_access_token({
-        "sub": str(user["_id"])
+        "sub": str(user["_id"]),
+        "phien": phien_moi,
     })
 
     # Vai trò xác định qua chuc_vu + nguoi_dung_cv (tài liệu database) —
