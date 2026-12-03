@@ -9,6 +9,7 @@ import { themThongBao } from "../../services/chuongService";
 import {
   getWallet,
   napTien,
+  rutTien,
   huyYeuCauNapTien,
   layCauHinhNap,
   dongBoViTuBe,
@@ -104,6 +105,11 @@ export default function NapSoDu() {
   const [dang_lam_moi, setDangLamMoi] = useState(false);
   const [yeu_cau, setYeuCau] = useState(null); // yêu cầu vừa tạo (đang hiện QR)
   const [qr_loi, setQrLoi] = useState(false);
+  const [rutSoTien, setRutSoTien] = useState('');
+  const [rutNganHang, setRutNganHang] = useState('');
+  const [rutSoTK, setRutSoTK] = useState('');
+  const [rutTenChuTK, setRutTenChuTK] = useState('');
+  const [dangRut, setDangRut] = useState(false);
 
   // Mở trang: khớp ví thật từ BE + tải cấu hình ngân hàng nhận tiền
   useEffect(() => {
@@ -120,6 +126,14 @@ export default function NapSoDu() {
       vi.giaoDich.filter(
         (g) =>
           g.loai_giao_dich === "Nap_Tien" && g.trang_thai === "Cho_Xu_Ly"
+      ),
+    [vi]
+  );
+
+  const rut_cho_duyet = useMemo(
+    () =>
+      vi.giaoDich.filter(
+        (g) => g.loai_giao_dich === 'Rut_Tien' && g.trang_thai === 'Cho_Xu_Ly'
       ),
     [vi]
   );
@@ -263,6 +277,42 @@ export default function NapSoDu() {
     }
   }
 
+  async function handleRutTien(e) {
+    e.preventDefault();
+    const soTienNum = Number(rutSoTien);
+    if (!soTienNum || soTienNum < 50000) {
+      tb.loi('Số tiền rút tối thiểu 50.000 VNĐ.');
+      return;
+    }
+    if (!rutNganHang.trim() || !rutSoTK.trim() || !rutTenChuTK.trim()) {
+      tb.loi('Vui lòng nhập đầy đủ thông tin ngân hàng.');
+      return;
+    }
+    setDangRut(true);
+    try {
+      const res = await rutTien({
+        soTien: soTienNum,
+        tenNganHang: rutNganHang,
+        soTaiKhoan: rutSoTK,
+        tenChuTaiKhoan: rutTenChuTK,
+      });
+      if (!res.thanhCong) {
+        tb.loi(res.loi);
+        return;
+      }
+      tb.thanhCong('Đã tạo yêu cầu rút tiền. Chờ admin duyệt.');
+      setRutSoTien('');
+      setRutNganHang('');
+      setRutSoTK('');
+      setRutTenChuTK('');
+      lamMoiVi();
+    } catch (err) {
+      tb.loi(err?.message || 'Rút tiền thất bại.');
+    } finally {
+      setDangRut(false);
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
       <Navbar />
@@ -294,6 +344,9 @@ export default function NapSoDu() {
               Số dư khả dụng ·{" "}
               {vi.tu_be ? "đồng bộ từ hệ thống" : "dữ liệu cục bộ"}
             </p>
+            {vi.soDuTamGiu > 0 && (
+              <p className="mt-1 text-sm text-amber-200">Đang tạm giữ (rút chờ duyệt): {VND.format(vi.soDuTamGiu)}</p>
+            )}
           </div>
         </div>
 
@@ -426,21 +479,52 @@ export default function NapSoDu() {
           </section>
         )}
 
+        {/* Rút tiền */}
+        <form className="mt-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8" onSubmit={handleRutTien}>
+          <h2 className="font-inknut text-xl font-extrabold text-gray-900">Rút tiền về ngân hàng</h2>
+          <p className="mt-1 text-sm text-gray-500">Tối thiểu 50.000 VNĐ. Số tiền sẽ tạm giữ đến khi admin duyệt.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-gray-700">Số tiền (VND)</label>
+              <input type="number" min="50000" step="1000" value={rutSoTien} onChange={(e) => setRutSoTien(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-amber-400 focus:bg-white" placeholder="Ví dụ: 100000" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-gray-700">Ngân hàng</label>
+              <input type="text" value={rutNganHang} onChange={(e) => setRutNganHang(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-amber-400 focus:bg-white" placeholder="VD: MB Bank" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-gray-700">Số tài khoản</label>
+              <input type="text" value={rutSoTK} onChange={(e) => setRutSoTK(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-amber-400 focus:bg-white" placeholder="Số TK" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-gray-700">Tên chủ tài khoản</label>
+              <input type="text" value={rutTenChuTK} onChange={(e) => setRutTenChuTK(e.target.value)} className="w-full rounded-xl border border-gray-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-amber-400 focus:bg-white" placeholder="Tên chủ TK" />
+            </div>
+          </div>
+          <Button type="submit" size="lg" className="mt-5 w-full" disabled={dangRut}>{dangRut ? 'Đang gửi...' : '🏦 Gửi yêu cầu rút tiền'}</Button>
+        </form>
+
+        {rut_cho_duyet.length > 0 && (
+          <section className="mt-6 rounded-3xl border border-blue-200 bg-blue-50/60 p-6">
+            <h2 className="font-inknut text-lg font-extrabold text-blue-900">⏳ Yêu cầu rút đang chờ duyệt</h2>
+            <ul className="mt-4 space-y-2">
+              {rut_cho_duyet.map((g) => (
+                <li key={g.id_giao_dich} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-white px-4 py-3 text-sm">
+                  <div>
+                    <p className="font-bold text-gray-900">{VND.format(g.so_tien)}</p>
+                    <p className="text-xs text-gray-500">{g.ten_ngan_hang} - {g.so_tai_khoan} ({g.ten_chu_tai_khoan})</p>
+                  </div>
+                  <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">Chờ duyệt</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Liên kết phụ */}
         <div className="mt-6 flex flex-wrap justify-center gap-3 pb-8 text-sm">
-          <Link
-            to="/lich-su-so-du"
-            className="rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-semibold text-gray-700 shadow-sm transition hover:border-amber-400 hover:text-amber-700"
-          >
-            📜 Lịch sử số dư
-          </Link>
-
-          <Link
-            to="/thong-tin-ca-nhan"
-            className="rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-semibold text-gray-700 shadow-sm transition hover:border-amber-400 hover:text-amber-700"
-          >
-            Thông tin cá nhân
-          </Link>
+          <Link to="/lich-su-so-du" className="rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-semibold text-gray-700 shadow-sm transition hover:border-amber-400 hover:text-amber-700">📜 Lịch sử số dư</Link>
+          <Link to="/thong-tin-ca-nhan" className="rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-semibold text-gray-700 shadow-sm transition hover:border-amber-400 hover:text-amber-700">Thông tin cá nhân</Link>
         </div>
       </main>
 

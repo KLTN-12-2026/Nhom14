@@ -514,10 +514,10 @@ export default function DuyetNapTien() {
         </div>
       )}
 
-      <p className="mt-6 text-xs text-slate-500">
+      {/* <p className="mt-6 text-xs text-slate-500">
         Dữ liệu lấy từ BE (GET /api/admin/nap-tien). Duyệt/từ chối ghi vào
         giao_dich + nhat_ky_quan_tri và gửi thông báo cho người dùng.
-      </p>
+      </p> */}
     </KhungQuanTri>
   );
 }

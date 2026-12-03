@@ -5,9 +5,9 @@ from datetime import datetime, timezone
 
 from app.config.database import database
 from app.config.tai_chinh import (
+    TY_LE_PHI_GIAI_NGAN_GOI_VON,
     TY_LE_PHI_HOAN_TRA,
     TY_LE_PHI_HOAN_TRA_QUYEN_GOP,
-    TY_LE_PHI_NEN_TANG,
     tinh_phi,
 )
 from app.services.bai_dang import KhongTimThayBaiDangError, lay_ban_do_ten_nguoi_dang
@@ -193,6 +193,9 @@ async def xem_vi(id_bai_dang: str) -> dict:
     ban_do = await lay_ban_do_ten_nguoi_dang(
         [str(bai_dang.get("id_nguoi_dang") or "")]
     )
+    loai_bai = str(bai_dang.get("loai_bai_dang", "")).lower()
+    la_quyen_gop = ("quyên" in loai_bai) or ("quyen" in loai_bai)
+    ty_le_hoan_hien_tai = TY_LE_PHI_HOAN_TRA_QUYEN_GOP if la_quyen_gop else TY_LE_PHI_HOAN_TRA
 
     return {
         "id_bai_dang": str(id_object),
@@ -206,15 +209,14 @@ async def xem_vi(id_bai_dang: str) -> dict:
         "ten_nguoi_nhan": ban_do.get(str(bai_dang.get("id_nguoi_dang"))),
         "ngay_giai_ngan": _iso(vi.get("ngay_giai_ngan")),
         "ngay_hoan_tra": _iso(vi.get("ngay_hoan_tra")),
-        # Quy tắc tài chính: phí nền tảng 3% khi giải ngân, phí hoàn trả
-        # 5% khi dự án thất bại. da_giai_ngan / da_hoan_tra vẫn là số GỘP
-        # để "Tổng tiền nhận" luôn khớp tiến độ huy động.
+        # Phí giải ngân: Gọi vốn 3% trên mục tiêu (khi giải ngân), Quyên góp 0%.
+        # Phí hoàn trả: Gọi vốn 5%/khoản, Quyên góp 3%/khoản.
         "phi_nen_tang": round(phi_nen_tang, 2),
         "so_tien_thuc_nhan": round(so_tien_thuc_nhan, 2),
-        "ty_le_phi_nen_tang": TY_LE_PHI_NEN_TANG,
+        "ty_le_phi_nen_tang": 0.0 if la_quyen_gop else TY_LE_PHI_GIAI_NGAN_GOI_VON,
         "phi_hoan_tra": round(phi_hoan_tra, 2),
         "so_tien_hoan_nguoi_gop": round(so_tien_hoan_nguoi_gop, 2),
-        "ty_le_phi_hoan_tra": TY_LE_PHI_HOAN_TRA,
+        "ty_le_phi_hoan_tra": ty_le_hoan_hien_tai,
     }
 
 
@@ -254,13 +256,21 @@ async def giai_ngan(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
             "Ví dự án không còn tiền tạm giữ để giải ngân."
         )
 
-    # Phí nền tảng 3% trên tổng tiền huy động; chủ dự án nhận phần còn lại.
-    phi_nen_tang = tinh_phi(so_tien, TY_LE_PHI_NEN_TANG)
+    # Theo tài liệu: Gọi vốn trừ 3% trên số tiền mục tiêu (không tính dư vượt mục tiêu),
+    # phí đưa vào ví admin. Quyên góp không thu phí.
+    loai_bai = str(bai_dang.get("loai_bai_dang", "")).lower()
+    la_quyen_gop = ("quyên" in loai_bai) or ("quyen" in loai_bai)
+    if la_quyen_gop:
+        phi_nen_tang = 0.0
+        ty_le_phi = 0.0
+    else:
+        ty_le_phi = TY_LE_PHI_GIAI_NGAN_GOI_VON
+        phi_nen_tang = tinh_phi(muc_tieu, ty_le_phi)
     so_tien_thuc_nhan = round(so_tien - phi_nen_tang, 2)
 
     if so_tien_thuc_nhan <= 0:
         raise ViBaiDangError(
-            "Số tiền giải ngân sau khi trừ phí nền tảng không hợp lệ."
+            "Số tiền giải ngân sau khi trừ phí không hợp lệ."
         )
 
     # Khóa ví TRƯỚC (chuyển trạng thái, trừ tạm giữ) — tiền chuyển sau.
@@ -279,7 +289,7 @@ async def giai_ngan(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
             },
             "$inc": {
                 # da_giai_ngan giữ số GỘP để tổng tiền nhận khớp tiến độ;
-                # phí nền tảng + thực nhận là hai trường theo dõi riêng.
+                # phí + thực nhận là hai trường theo dõi riêng.
                 "so_tien_da_giai_ngan": round(so_tien, 2),
                 "phi_nen_tang": phi_nen_tang,
                 "so_tien_thuc_nhan": so_tien_thuc_nhan,
@@ -299,8 +309,7 @@ async def giai_ngan(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
             loai_giao_dich="Giai_Ngan",
             mo_ta=(
                 f"Giải ngân cho dự án \"{tieu_de}\" "
-                f"(tổng {so_tien:,.0f} VND, phí nền tảng "
-                f"{TY_LE_PHI_NEN_TANG:.0%}: {phi_nen_tang:,.0f} VND)"
+                f"(tổng {so_tien:,.0f} VND" + (f", phí {ty_le_phi:.0%} trên mục tiêu {muc_tieu:,.0f} VND: {phi_nen_tang:,.0f} VND" if phi_nen_tang > 0 else ", không phí") + ")"
             ),
             id_bai_dang=str(id_object),
         )
@@ -324,6 +333,19 @@ async def giai_ngan(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
         )
         raise
 
+    # Chuyển phí giải ngân (nếu có) vào ví admin thực hiện duyệt
+    if phi_nen_tang > 0:
+        try:
+            await dich_vu_so_du.nap_tien(
+                id_nguoi_duyet,
+                phi_nen_tang,
+                loai_giao_dich="Phi_Giai_Ngan",
+                mo_ta=f"Phí 3% giải ngân dự án \"{tieu_de}\" (mục tiêu {muc_tieu:,.0f} VND)",
+                id_bai_dang=str(id_object),
+            )
+        except Exception:
+            pass
+
     # Thông báo cho người gọi vốn (phụ trợ — lỗi không làm sập nghiệp vụ)
     try:
         await tao_thong_bao(
@@ -332,25 +354,22 @@ async def giai_ngan(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
             tieu_de="Giải ngân thành công",
             noi_dung=(
                 f"Dự án \"{tieu_de}\" đã đạt mục tiêu. "
-                f"{so_tien_thuc_nhan:,.0f} VND đã chuyển vào ví của bạn "
-                f"(tổng giải ngân {so_tien:,.0f} VND, phí nền tảng "
-                f"{TY_LE_PHI_NEN_TANG:.0%}: {phi_nen_tang:,.0f} VND)."
+                f"{so_tien_thuc_nhan:,.0f} VND đã chuyển vào ví của bạn"
+                + (f" (phí {ty_le_phi:.0%} trên mục tiêu {muc_tieu:,.0f} VND: {phi_nen_tang:,.0f} VND)." if phi_nen_tang > 0 else " (không phí).")
             ),
             loai_doi_tuong=f"bai_dang:{id_bai_dang}",
         )
     except Exception:
         pass
 
-    # Nhật ký quản trị: lưu rõ tổng giải ngân / phí / thực nhận để đối soát
+    # Nhật ký quản trị
     try:
         await database["nhat_ky_quan_tri"].insert_one({
             "id_quan_tri_vien": id_nguoi_duyet,
             "hanh_dong": "Giai_Ngan",
             "loai_doi_tuong": f"bai_dang:{id_bai_dang}",
             "ly_do": (
-                f"Giải ngân {so_tien:,.0f} VND; phí nền tảng "
-                f"{TY_LE_PHI_NEN_TANG:.0%} {phi_nen_tang:,.0f} VND; "
-                f"thực nhận {so_tien_thuc_nhan:,.0f} VND"
+                f"Giải ngân tổng {so_tien:,.0f} VND; " + (f"phí {ty_le_phi:.0%} trên mục tiêu {muc_tieu:,.0f} VND = {phi_nen_tang:,.0f} VND; " if phi_nen_tang > 0 else "không phí; ") + f"thực nhận {so_tien_thuc_nhan:,.0f} VND"
             ),
             "ngay_tao": now,
         })
@@ -364,7 +383,7 @@ async def giai_ngan(id_bai_dang: str, id_nguoi_duyet: ObjectId) -> dict:
         "so_tien_gop": round(so_tien, 2),
         "phi_nen_tang": phi_nen_tang,
         "so_tien_thuc_nhan": so_tien_thuc_nhan,
-        "ty_le_phi_nen_tang": TY_LE_PHI_NEN_TANG,
+        "ty_le_phi_nen_tang": ty_le_phi,
     }
 
 

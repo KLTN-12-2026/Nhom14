@@ -12,13 +12,14 @@ from decimal import Decimal, ROUND_HALF_UP
 MONEY_MIN_GOP = 10_000.0
 MONEY_MAX_GOP = 500_000_000.0
 
-# Phí nền tảng: trừ trên tổng tiền huy động khi admin giải ngân.
-# Chủ dự án nhận 97%, nền tảng giữ 3%.
-TY_LE_PHI_NEN_TANG = 0.03
+# Phí nền tảng khi GIẢI NGÂN (chỉ áp dụng cho bài Gọi vốn):
+# Trừ 3% trên số tiền MỤC TIÊU (không tính số tiền dư vượt mục tiêu).
+# Số tiền phí được chuyển vào ví admin thực hiện giải ngân.
+TY_LE_PHI_GIAI_NGAN_GOI_VON = 0.03
 
 # Phí xử lý hoàn trả khi dự án thất bại (trừ trên từng khoản góp):
-# - Gọi vốn cộng đồng: người góp nhận 95%, nền tảng giữ 5%.
-# - Quyên góp: người góp nhận 97%, nền tảng giữ 3%.
+# - Gọi vốn cộng đồng: người góp nhận 95%, nền tảng giữ 5% (trừ 5% mỗi khoản).
+# - Quyên góp: người góp nhận 97%, nền tảng giữ 3% (trừ 3% mỗi khoản).
 TY_LE_PHI_HOAN_TRA = 0.05
 TY_LE_PHI_HOAN_TRA_QUYEN_GOP = 0.03
 

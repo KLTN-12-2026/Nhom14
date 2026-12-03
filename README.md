@@ -16,12 +16,12 @@ Mọi bài đăng được quản trị viên kiểm duyệt trước khi công 
 và lịch sử giao dịch được hiển thị minh bạch. Trợ lý AI **Rising Bot** (Google Gemini) hỗ trợ
 người dùng tra cứu và sử dụng nền tảng.
 
-**Hiện trạng:** Frontend đã nối API với backend theo nguyên tắc **BE-first** — dữ liệu thật
+**Hiện trạng:** Frontend nối API với backend theo nguyên tắc **BE-first** — dữ liệu thật
 lưu trong **MongoDB Atlas**, frontend chỉ rơi về dữ liệu demo cục bộ khi backend tắt. Backend
 Python + FastAPI đã hoàn thành các module của Sprint: tài khoản (kèm khôi phục mật khẩu qua
-Gmail thật), ví số dư, nạp tiền QR, bài đăng, góp vốn, ví dự án escrow, tố cáo, thông báo,
-kiểm duyệt/ẩn–hiện bài, quản trị người dùng, tài liệu PDF đính kèm và trợ lý AI Rising Bot —
-chi tiết xem [`backend/Readme.md`](backend/Readme.md).
+Gmail thật), ví số dư (nạp QR chờ duyệt, **rút tiền về ngân hàng có luồng tạm giữ**), bài đăng,
+góp vốn, ví dự án escrow, tố cáo, thông báo, kiểm duyệt/ẩn–hiện bài, quản trị người dùng/nạp/rút,
+tài liệu PDF/ảnh (GridFS) và trợ lý AI Rising Bot — chi tiết xem [`backend/Readme.md`](backend/Readme.md).
 
 ## 2. Tính năng
 
@@ -45,14 +45,15 @@ chi tiết xem [`backend/Readme.md`](backend/Readme.md).
   được tiêu đề/người tạo/mô tả/tài liệu/ảnh (không đổi mục tiêu & thời hạn); bài sau sửa được
   đánh dấu **"Đã chỉnh sửa"** và xem lại lịch sử. Bài **Đầu Tư** chỉ hiển thị số vốn yêu cầu,
   nhắc ghi thông tin liên hệ vào mô tả, **không có nút đầu tư/giao dịch ví** — hai bên tự liên lạc.
-- **Ví Rising Idea**: nạp số dư qua **QR ngân hàng** (chờ admin xác nhận), mỗi yêu cầu có
-  **mã giao dịch `NAP...`** (hiện trong lịch sử, admin thấy ở duyệt nạp/nhật ký) và mã định
-  danh chống lặp lưu riêng trong DB; tiền chỉ cộng sau khi admin duyệt.
-- **Góp vốn / Quyên góp**: góp bằng số dư ví (quy trình 3 bước: nhập tiền → xác nhận → hoàn tất),
-  trừ ví, cập nhật tiến độ, ghi lịch sử; danh sách người ủng hộ gộp theo tài khoản (nhiều lần góp
-  chỉ hiện 1 người, cộng tổng số tiền). Hoàn trả khi hết hạn chưa đủ vốn: **Gọi vốn phí 5%**,
-  **Quyên góp phí 3%**. Bài **Đầu Tư** liên hệ trực tiếp, không qua luồng góp ví (không hoàn trả
-  cũng không giải ngân).
+- **Ví Rising Idea**: xem số dư khả dụng và **số dư đang tạm giữ** (do yêu cầu rút chờ duyệt),
+  nạp số dư qua **QR ngân hàng** (chờ admin xác nhận), mỗi yêu cầu nạp có **mã `NAP...`**.
+  **Rút tiền về ngân hàng** (US16): gửi yêu cầu kèm thông tin ngân hàng; số tiền được **tạm giữ**
+  (trừ khỏi số dư khả dụng cho đến khi admin duyệt/từ chối). Lịch sử giao dịch hiển thị chi tiết
+  cho giao dịch rút (ngân hàng, số TK, chủ TK, mã yêu cầu…).
+- **Góp vốn / Quyên góp**: góp bằng số dư ví (quy trình 3 bước), trừ ví, cập nhật tiến độ, ghi lịch sử;
+  danh sách người ủng hộ gộp theo tài khoản. Khi hết hạn chưa đủ vốn: **Gọi vốn** hoàn trả **95%**
+  mỗi khoản (phí xử lý **5%**); **Quyên góp** hoàn trả **97%** mỗi khoản (phí **3%**).
+  Bài **Đầu Tư** liên hệ trực tiếp, không qua luồng góp ví/escrow.
 - **Tố cáo**: báo cáo bài vi phạm ngay trên trang chi tiết bài (chặn tố cáo trùng)
 - **Chuông thông báo**: nhận thông báo khi bài được duyệt/từ chối/bị ẩn, khi có người góp…
   (đánh dấu đã đọc từng thông báo hoặc tất cả)
@@ -62,13 +63,16 @@ chi tiết xem [`backend/Readme.md`](backend/Readme.md).
 - **Duyệt bài đăng**: danh sách chờ duyệt, xem chi tiết, phê duyệt hoặc từ chối kèm lý do;
   xử lý idempotent để tránh lỗi bấm lặp/đồng bộ chậm.
 - **Duyệt nạp tiền**: đối chiếu mã `NAP...` và sao kê, duyệt để cộng ví hoặc từ chối kèm lý do.
+- **Duyệt rút tiền (US24)**: xem danh sách yêu cầu rút chờ duyệt, duyệt để hoàn tất chuyển khoản
+  (ghi nhận mã GD ngân hàng/ghi chú nếu có) hoặc từ chối kèm lý do (hệ thống hoàn tiền về ví người dùng).
 - **Quản lý bài đăng**: ẩn/hiện bài đã duyệt, xem lịch sử duyệt, giải ngân/hoàn trả cho bài
-  Gọi vốn/Quyên góp (bài Đầu tư không dùng luồng này).
+  Gọi vốn/Quyên góp (bài Đầu tư không dùng luồng này). Với **Gọi vốn**, phí giải ngân theo quy định
+  hiện hành (xem chi tiết backend); **Quyên góp** không thu phí giải ngân theo quy định hiện hành.
 - **Xử lý tố cáo**: nhận tố cáo mới (chuông thông báo), xử lý hợp lệ/vô lý — hợp lệ có thể
   ẩn bài, người tố cáo và chủ bài đều nhận thông báo.
 - **Quản lý người dùng**: gán vai trò, khóa/mở khóa tài khoản (**gửi email báo lý do bị khóa /
   báo khôi phục tới email đăng ký**), xem số bài bị ẩn/gỡ dưới icon avatar làm căn cứ quyết định,
-  xem nhật ký quản trị. Tố cáo có thêm lý do **"Sai loại bài đăng"** (admin vẫn gõ tự do ô lý do).
+  xem nhật ký quản trị (có phân trang trên giao diện). Tố cáo có thêm lý do **"Sai loại bài đăng"** (admin vẫn gõ tự do ô lý do).
 
 > 📝 Khi backend **tắt**, frontend tự rơi về chế độ demo: dữ liệu mô phỏng trong localStorage,
 > đăng nhập/phân quyền giả lập trong trình duyệt — dùng cho mục đích trình diễn giao diện.
@@ -135,15 +139,11 @@ npm run dev
    | `admin1` | `admin123456@` | Quản trị viên | 0 ₫ |
 
 3. Kịch bản gợi ý:
-   - **Đăng ký** tài khoản mới → **Nạp số dư** vào ví → **Tạo bài đăng** (chọn 1 trong 3 loại
-     hình) → bài ở trạng thái chờ duyệt, chưa hiện công khai
-   - Đăng nhập **quản trị viên** → `/admin/duyet-bai` → duyệt bài → người đăng nhận 🔔 thông báo,
-     bài hiện trong danh sách công khai
-   - Tài khoản thường → mở bài đã duyệt → **Góp vốn / Quyên góp** bằng số dư ví (tiến độ và
-     số dư cập nhật ngay). Bài **Đầu Tư** xem số tiền cần đầu tư và liên hệ trực tiếp.
-   - Thử **Tố cáo** bài vi phạm → admin xử lý tại `/admin/xu-ly-to-cao` (hợp lệ có thể ẩn bài)
-   - Bấm nút 🤖 góc phải trang chủ → hỏi **Rising Bot**: *"Làm sao để nạp tiền?"*,
-     *"Đăng dự án thế nào?"*… — AI trả lời thật bằng Google Gemini
+   - **Đăng ký** tài khoản mới → **Nạp số dư** vào ví → (tuỳ chọn) **Rút tiền** (yêu cầu sẽ tạm giữ đến khi admin duyệt) → **Tạo bài đăng** (chọn 1 trong 3 loại hình) → bài ở trạng thái chờ duyệt
+   - Đăng nhập **quản trị viên** → `/admin/duyet-bai` → duyệt bài; xử lý **Duyệt nạp tiền** và **Duyệt rút tiền** tại menu admin tương ứng
+   - Tài khoản thường → mở bài đã duyệt → **Góp vốn / Quyên góp** bằng số dư ví. Bài **Đầu Tư** xem số tiền cần đầu tư và liên hệ trực tiếp.
+   - Thử **Tố cáo** bài vi phạm → admin xử lý tại `/admin/xu-ly-to-cao`
+   - Bấm nút 🤖 góc phải trang chủ → hỏi **Rising Bot**: *"Làm sao để nạp/rút tiền?"*, *"Đăng dự án thế nào?"*…
 
 ## 6. Các địa chỉ trên máy cá nhân
 
@@ -155,7 +155,7 @@ npm run dev
 | `http://localhost:5173/quen-mat-khau` | Quên mật khẩu (gửi mã qua Gmail) |
 | `http://localhost:5173/doi-mat-khau` | Đổi mật khẩu |
 | `http://localhost:5173/thong-tin-ca-nhan` | Thông tin cá nhân |
-| `http://localhost:5173/nap-so-du` | Nạp số dư ví |
+| `http://localhost:5173/nap-so-du` | Nạp số dư ví / gửi yêu cầu rút tiền |
 | `http://localhost:5173/lich-su-so-du` | Lịch sử giao dịch ví |
 | `http://localhost:5173/xem-bai-dang` | Danh sách bài đăng công khai |
 | `http://localhost:5173/tai-nguyen/faq` | Tài nguyên — câu hỏi thường gặp (FAQ) |
@@ -165,6 +165,7 @@ npm run dev
 | `http://localhost:5173/bai-dang/:id/chinh-sua` | Cập nhật bài đăng |
 | `http://localhost:5173/admin/duyet-bai` | Quản trị — duyệt bài đăng |
 | `http://localhost:5173/admin/duyet-nap-tien` | Quản trị — duyệt nạp tiền QR |
+| `http://localhost:5173/admin/duyet-rut-tien` | Quản trị — duyệt rút tiền |
 | `http://localhost:5173/admin/quan-ly-bai-dang` | Quản trị — quản lý bài (ẩn/hiện, giải ngân/hoàn trả) |
 | `http://localhost:5173/admin/xu-ly-to-cao` | Quản trị — xử lý tố cáo |
 | `http://localhost:5173/admin/quan-ly-nguoi-dung` | Quản trị — quản lý người dùng |

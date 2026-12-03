@@ -20,6 +20,7 @@ const VND = new Intl.NumberFormat("vi-VN", {
 // Nhãn hiển thị + màu cho từng loại giao dịch (collection giao_dich)
 const LOAI_GIAO_DICH = {
   Nap_Tien: { nhan: "Nạp tiền", tang: true },
+  Rut_Tien: { nhan: "Rút tiền", tang: false },
   Gop_Von: { nhan: "Góp vốn", tang: false },
   Quyen_Gop: { nhan: "Quyên góp", tang: false },
   Dau_Tu: { nhan: "Đầu tư", tang: false },
@@ -206,23 +207,32 @@ export default function LichSuSoDu() {
                       </span>
                     </td>
                     <td className="max-w-[280px] p-4 text-slate-600">
-                      {g.ma_giao_dich ? (
-                        <span className="font-semibold text-slate-700">
-                          Mã giao dịch: {g.ma_giao_dich}
-                        </span>
+                      {g.loai_giao_dich === 'Rut_Tien' ? (
+                        <>
+                          {g.ma_giao_dich && (
+                            <span className="font-semibold text-slate-700 block">Mã yêu cầu: {g.ma_giao_dich}</span>
+                          )}
+                          {(g.ten_ngan_hang || g.so_tai_khoan || g.ten_chu_tai_khoan) && (
+                            <span className="mt-0.5 block text-xs text-slate-500">
+                              NH: {g.ten_ngan_hang || '—'} | STK: {g.so_tai_khoan || '—'} | Chủ TK: {g.ten_chu_tai_khoan || '—'}
+                            </span>
+                          )}
+                          {g.ma_giao_dich_ngan_hang && (
+                            <span className="mt-0.5 block text-xs text-slate-500">Mã GD NH: {g.ma_giao_dich_ngan_hang}</span>
+                          )}
+                          {g.mo_ta && <span className="mt-0.5 block text-xs text-slate-400">{g.mo_ta}</span>}
+                        </>
                       ) : (
-                        g.mo_ta || "—"
+                        <>
+                          {g.ma_giao_dich ? (
+                            <span className="font-semibold text-slate-700">Mã giao dịch: {g.ma_giao_dich}</span>
+                          ) : (
+                            g.mo_ta || '—'
+                          )}
+                          {g.ma_giao_dich && g.mo_ta && <span className="mt-0.5 block text-xs text-slate-400">{g.mo_ta}</span>}
+                        </>
                       )}
-                      {g.ma_giao_dich && g.mo_ta && (
-                        <span className="mt-0.5 block text-xs text-slate-400">
-                          {g.mo_ta}
-                        </span>
-                      )}
-                      {g.ly_do_tu_choi ? (
-                        <span className="mt-1 block text-xs text-rose-600">
-                          Lý do: {g.ly_do_tu_choi}
-                        </span>
-                      ) : null}
+                      {g.ly_do_tu_choi ? <span className="mt-1 block text-xs text-rose-600">Lý do: {g.ly_do_tu_choi}</span> : null}
                     </td>
                   </tr>
                 );
@@ -255,10 +265,10 @@ export default function LichSuSoDu() {
 
         <PhanTrang trang={trangChot} soTrang={soTrang} onDoiTrang={setTrang} />
 
-        <p className="mt-4 text-center text-xs text-slate-500">
+        {/* <p className="mt-4 text-center text-xs text-slate-500">
           Mỗi giao dịch ghi vào collection giao_dich kèm biến động số dư
           (bien_dong_so_du) — nạp tiền theo US13, chi tiêu theo US13/US14.
-        </p>
+        </p> */}
       </main>
 
       <FooterTrangChu />

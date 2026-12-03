@@ -8,6 +8,7 @@ import Navbar from '../Navbar/Navbar';
 const CAC_NOI_DUNG = [
   { to: '/admin/duyet-bai', title: 'Duyệt bài đăng', icon: '✅' },
   { to: '/admin/duyet-nap-tien', title: 'Duyệt nạp tiền', icon: '💰' },
+  { to: '/admin/duyet-rut-tien', title: 'Duyệt rút tiền', icon: '🏦' },
   { to: '/admin/quan-ly-nguoi-dung', title: 'Người dùng', icon: '👥' },
   { to: '/admin/quan-ly-bai-dang', title: 'Bài đăng', icon: '📄' },
   { to: '/admin/xu-ly-to-cao', title: 'Tố cáo', icon: '🚩' },

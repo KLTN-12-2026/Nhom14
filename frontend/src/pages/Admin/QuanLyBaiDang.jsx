@@ -479,12 +479,12 @@ export default function QuanLyBaiDang() {
           </section>
         )}
 
-        <p className="mt-6 text-xs text-slate-500">
+        {/* <p className="mt-6 text-xs text-slate-500">
           Danh sách hợp nhất bài từ MongoDB (GET /api/admin/bai-dang) và bài
           cục bộ khi BE tắt; trạng thái theo chuẩn DB: Cho_Duyet/Da_Duyet/
           Tu_Choi/Da_An. Nút Ẩn/Hiện lưu trạng thái cục bộ — khi BE cung cấp
           endpoint ẩn bài sẽ chuyển tiếp tự động.
-        </p>
+        </p> */}
     </KhungQuanTri>
   );
 }

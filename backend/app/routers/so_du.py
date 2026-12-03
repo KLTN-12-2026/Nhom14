@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.config.thanh_toan import cau_hinh_nap_tien
-from app.schemas.so_du import NapTienRequest
+from app.schemas.so_du import NapTienRequest, RutTienRequest
 from app.services import so_du as dich_vu
 from app.services.so_du import (
     GiaoDichDaXuLyError,
@@ -67,6 +67,27 @@ async def huy_yeu_cau_nap_tien(
     except KhongTimThayGiaoDichError as error:
         raise HTTPException(status_code=404, detail=str(error))
     except GiaoDichDaXuLyError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@router.post("/rut-tien", status_code=201)
+async def rut_tien(
+    yeu_cau: RutTienRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Tạo yêu cầu rút tiền (US16), chờ admin duyệt."""
+    try:
+        return await dich_vu.tao_yeu_cau_rut_tien(
+            current_user["_id"],
+            yeu_cau.so_tien,
+            yeu_cau.ten_ngan_hang,
+            yeu_cau.so_tai_khoan,
+            yeu_cau.ten_chu_tai_khoan,
+            mo_ta=yeu_cau.mo_ta,
+        )
+    except GiaTriKhongHopLeError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except SoDuKhongDuError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 

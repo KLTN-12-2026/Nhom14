@@ -2,9 +2,10 @@
 
 > Phần backend của nền tảng gọi vốn cộng đồng tích hợp trợ lý AI — **Nhóm 14**.
 > ✅ **Đã hoàn thành các module**: tài khoản (kèm khôi phục mật khẩu qua Gmail thật),
-> ví số dư, **nạp tiền qua QR ngân hàng + quản trị viên duyệt**, bài đăng (nhiều ảnh + tài
-> liệu PDF), góp vốn, ví dự án escrow, tố cáo, thông báo, kiểm duyệt/ẩn–hiện bài và
-> **trợ lý AI Rising Bot (Google Gemini)** — dữ liệu thật lưu trong **MongoDB Atlas**.
+> ví số dư (**nạp tiền QR chờ duyệt**, **rút tiền về ngân hàng có luồng tạm giữ**),
+> bài đăng (nhiều ảnh + tài liệu PDF), góp vốn, ví dự án escrow, tố cáo, thông báo,
+> kiểm duyệt/ẩn–hiện bài, quản trị nạp/rút và **trợ lý AI Rising Bot (Google Gemini)**
+> — dữ liệu thật lưu trong **MongoDB Atlas**.
 
 ## 1. Mục tiêu
 
@@ -85,7 +86,7 @@ Database mặc định `crowdfunding_db` (đổi được bằng biến `DATABAS
 | `to_cao_bai_dang` | Tố cáo bài vi phạm + kết quả xử lý của quản trị viên |
 | `khoan_gop_von` | Các khoản góp vốn / đầu tư vào bài loại Gọi Vốn & Đầu Tư |
 | `khoan_quyen_gop` | Các khoản quyên góp vào bài loại Quyên Góp |
-| `so_du` | Ví của người dùng — trường `so_du` (Decimal128) |
+| `so_du` | Ví của người dùng — `so_du` (Decimal128), có thể có `so_du_tam_giu` cho yêu cầu rút chờ duyệt |
 | `giao_dich` | Lịch sử giao dịch ví (nạp tiền QR, góp vốn); nạp tiền có trạng thái `Cho_Xu_Ly` / `Thanh_cong` / `That_bai` / `Da_Huy` |
 | `bien_dong_so_du` | Lịch sử biến động số dư |
 | `cuoc_hoi_thoai` | Hội thoại của trợ lý AI (mỗi người dùng nhiều hội thoại) |
@@ -123,11 +124,12 @@ Database mặc định `crowdfunding_db` (đổi được bằng biến `DATABAS
 ### Ví số dư — `/api/so-du`
 | Phương thức + đường dẫn | Chức năng |
 |---|---|
-| `GET /api/so-du/cua-toi` | Xem số dư ví của tôi |
+| `GET /api/so-du/cua-toi` | Xem số dư ví (bao gồm `so_du_tam_giu` khi có yêu cầu rút chờ duyệt) |
 | `GET /api/so-du/cau-hinh-nap` | Tài khoản ngân hàng nhận tiền (FE dựng QR VietQR) |
 | `POST /api/so-du/nap-tien` | Tạo **yêu cầu nạp tiền chờ duyệt** + mã chuyển khoản `NAP...` |
-| `DELETE /api/so-du/nap-tien/{id}` | Hủy yêu cầu nạp khi chưa chuyển khoản |
-| `GET /api/so-du/giao-dich` | Lịch sử giao dịch ví |
+| `DELETE /api/so-du/nap-tien/{id}` | Hủy yêu cầu nạp khi còn `Cho_Xu_Ly` |
+| `POST /api/so-du/rut-tien` | Tạo **yêu cầu rút tiền** (US16): trừ số dư khả dụng, chuyển sang **tạm giữ** chờ admin duyệt |
+| `GET /api/so-du/giao-dich` | Lịch sử giao dịch ví (nạp, rút, góp/quyên góp, hoàn trả, giải ngân…) |
 
 > **Luồng nạp tiền qua QR ngân hàng:**
 > 1. Người dùng nhập số tiền → BE tạo `giao_dich` trạng thái `Cho_Xu_Ly`
@@ -238,6 +240,9 @@ Database mặc định `crowdfunding_db` (đổi được bằng biến `DATABAS
 | `GET /api/admin/nap-tien` | Danh sách yêu cầu nạp tiền (lọc `trang_thai`) |
 | `PUT /api/admin/nap-tien/{id}/duyet` | Xác nhận đã nhận tiền → cộng vào ví |
 | `PUT /api/admin/nap-tien/{id}/tu-choi` | Từ chối yêu cầu nạp (kèm lý do) |
+| `GET /api/admin/rut-tien` | Danh sách yêu cầu rút tiền (lọc `trang_thai`) |
+| `PUT /api/admin/rut-tien/{id}/duyet` | Duyệt rút tiền (ghi mã GD ngân hàng/ghi chú nếu có), trừ khỏi `so_du_tam_giu` |
+| `PUT /api/admin/rut-tien/{id}/tu-choi` | Từ chối rút tiền (kèm lý do), hoàn tiền về số dư khả dụng |
 
 > **Lưu ý duyệt bài:** `PUT /api/admin/bai-dang/{id}/duyet` là idempotent khi
 > bài đã ở đúng trạng thái đích (tránh ghi trùng lịch sử/thông báo khi bấm

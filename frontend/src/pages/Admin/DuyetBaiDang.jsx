@@ -239,11 +239,12 @@ export default function DuyetBaiDang() {
         onDoiTrang={setTrang}
       />
 
-      <p className="mt-4 text-xs text-slate-500">
+      {/* Ghi chú ẩn theo yêu cầu: thông tin kỹ thuật không cần hiển thị */}
+      {/* <p className="mt-4 text-xs text-slate-500">
         Dữ liệu quản trị lấy trực tiếp từ MongoDB qua backend (GET
         /api/admin/bai-dang). Khi backend tắt, danh sách dùng bản cache cục bộ
         gần nhất của trình duyệt.
-      </p>
+      </p> */}
 
       {/* Modal xem chi tiết + phê duyệt / từ chối */}
       {selected && (

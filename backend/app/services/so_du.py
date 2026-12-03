@@ -18,8 +18,10 @@ money_max = 500_000_000_000.0
 # Nạp tiền tối thiểu (khớp FE + nghiệp vụ)
 money_min_nap = 10_000.0
 
-# Trạng thái hợp lệ của giao dịch nạp tiền chờ duyệt
+# Trạng thái hợp lệ của giao dịch nạp/rút tiền chờ duyệt
 TRANG_THAI_NAN_TIEN = ("Cho_Xu_Ly", "Thanh_cong", "That_bai", "Da_Huy")
+TRANG_THAI_RUT_TIEN = ("Cho_Xu_Ly", "Thanh_cong", "That_bai")
+money_min_rut = 50_000.0
 
 
 class SoDuKhongDuError(Exception):
@@ -70,6 +72,7 @@ def _chuan_hoa_vi(doc: dict) -> dict:
         "id": str(doc["_id"]),
         "id_nguoi_dung": str(doc["id_nguoi_dung"]),
         "so_du": _so(doc.get("so_du")),
+        "so_du_tam_giu": _so(doc.get("so_du_tam_giu")),
         "don_vi_tien_te": doc.get("don_vi_tien_te", "VND"),
         "trang_thai": doc.get("trang_thai", "Hoat_Dong"),
         "ngay_tao": _iso(doc.get("ngay_tao")),
@@ -96,6 +99,10 @@ def _chuan_hoa_giao_dich(doc: dict) -> dict:
         "ngay_tao": _iso(doc.get("ngay_tao")),
         "ngay_duyet": _iso(doc.get("ngay_duyet")),
         "thoi_gian_hoan_tat": _iso(doc.get("thoi_gian_hoan_tat")),
+        "ten_ngan_hang": doc.get("ten_ngan_hang", ""),
+        "so_tai_khoan": doc.get("so_tai_khoan", ""),
+        "ten_chu_tai_khoan": doc.get("ten_chu_tai_khoan", ""),
+        "ma_giao_dich_ngan_hang": doc.get("ma_giao_dich_ngan_hang", ""),
     }
 
 
@@ -128,6 +135,7 @@ async def _dam_bao_so_du(id_nguoi_dung: ObjectId) -> dict:
         vi = {
             "id_nguoi_dung": id_nguoi_dung,
             "so_du": _tien(0),
+            "so_du_tam_giu": _tien(0),
             "don_vi_tien_te": "VND",
             "trang_thai": "Hoat_Dong",
             "ngay_tao": now,
@@ -135,6 +143,14 @@ async def _dam_bao_so_du(id_nguoi_dung: ObjectId) -> dict:
         }
         result = await database["so_du"].insert_one(vi)
         vi["_id"] = result.inserted_id
+    else:
+        # Bổ sung field nếu thiếu (dữ liệu cũ)
+        if "so_du_tam_giu" not in vi:
+            await database["so_du"].update_one(
+                {"_id": vi["_id"]},
+                {"$set": {"so_du_tam_giu": _tien(0)}},
+            )
+            vi["so_du_tam_giu"] = _tien(0)
 
     return vi
 
@@ -468,6 +484,91 @@ async def huy_yeu_cau_nap_tien(
     return _chuan_hoa_giao_dich(ket_qua)
 
 
+async def tao_yeu_cau_rut_tien(
+    id_nguoi_dung: ObjectId,
+    so_tien: float,
+    ten_ngan_hang: str,
+    so_tai_khoan: str,
+    ten_chu_tai_khoan: str,
+    mo_ta: str = "",
+) -> dict:
+    """Tạo yêu cầu rút tiền (US16): trừ tiền khỏi ví, chờ admin duyệt."""
+    so_tien = _validate_so_tien(so_tien)
+    if so_tien < money_min_rut:
+        raise GiaTriKhongHopLeError(
+            f"Số tiền rút tối thiểu là {money_min_rut:,.0f} VND."
+        )
+    ten_ngan_hang = (ten_ngan_hang or "").strip()
+    so_tai_khoan = (so_tai_khoan or "").strip()
+    ten_chu_tai_khoan = (ten_chu_tai_khoan or "").strip()
+    if not ten_ngan_hang or not so_tai_khoan or not ten_chu_tai_khoan:
+        raise GiaTriKhongHopLeError("Vui lòng nhập đầy đủ thông tin ngân hàng.")
+
+    vi = await _dam_bao_so_du(id_nguoi_dung)
+    so_du_hien_tai = _so(vi.get("so_du"))
+    so_du_tam_giu_hien_tai = _so(vi.get("so_du_tam_giu"))
+    if so_tien > so_du_hien_tai:
+        raise SoDuKhongDuError("Số dư không đủ để rút.")
+
+    now = datetime.now(timezone.utc)
+    so_du_sau = round(so_du_hien_tai - so_tien, 2)
+    so_du_tam_giu_sau = round(so_du_tam_giu_hien_tai + so_tien, 2)
+
+    # Tạm giữ: trừ khỏi số dư khả dụng, cộng vào số dư tạm giữ
+    await database["so_du"].update_one(
+        {"_id": vi["_id"]},
+        {"$set": {"so_du": _tien(so_du_sau), "so_du_tam_giu": _tien(so_du_tam_giu_sau), "ngay_cap_nhat": now}},
+    )
+
+    ma_rut = "RUT" + secrets.token_hex(4).upper()
+    giao_dich = {
+        "id_nguoi_dung": id_nguoi_dung,
+        "id_so_du": vi["_id"],
+        "loai_giao_dich": "Rut_Tien",
+        "so_tien": _tien(so_tien),
+        "don_vi_tien_te": "VND",
+        "trang_thai": "Cho_Xu_Ly",
+        "ma_giao_dich": ma_rut,
+        "mo_ta": mo_ta.strip() or f"Yêu cầu rút tiền về {ten_ngan_hang} - {so_tai_khoan}",
+        "ten_ngan_hang": ten_ngan_hang,
+        "so_tai_khoan": so_tai_khoan,
+        "ten_chu_tai_khoan": ten_chu_tai_khoan,
+        "ngay_tao": now,
+        "thoi_gian_hoan_tat": None,
+    }
+    result = await database["giao_dich"].insert_one(giao_dich)
+    giao_dich["_id"] = result.inserted_id
+
+    await database["bien_dong_so_du"].insert_one({
+        "id_giao_dich": giao_dich["_id"],
+        "id_so_du": vi["_id"],
+        "loai_bien_dong": "Giam",
+        "so_tien": _tien(so_tien),
+        "so_du": _tien(so_du_sau),
+        "ngay_tao": now,
+    })
+
+    # Thông báo cho admin
+    try:
+        nguoi_dung = await database["nguoi_dung"].find_one(
+            {"_id": id_nguoi_dung}, {"ten_tk": 1, "ho_ten": 1}
+        )
+        ten_hien_thi = (nguoi_dung or {}).get("ho_ten") or (nguoi_dung or {}).get("ten_tk") or "người dùng"
+        await tao_thong_bao_cho_admin(
+            loai_thong_bao="Vi",
+            tieu_de=f"🏦 Yêu cầu rút {_dinh_dang_tien(so_tien)} từ {ten_hien_thi}",
+            noi_dung=f"Mã {ma_rut} — {ten_ngan_hang} {so_tai_khoan} ({ten_chu_tai_khoan}). Vào mục Duyệt rút tiền để xử lý.",
+            loai_doi_tuong=f"rut_tien:{giao_dich['_id']}",
+        )
+    except Exception:
+        pass
+
+    return {
+        "giao_dich": _chuan_hoa_giao_dich(giao_dich),
+        "vi": {"so_du": so_du_sau, "don_vi_tien_te": "VND"},
+    }
+
+
 async def lay_yeu_cau_nap_tien(trang_thai: str | None = None) -> list:
     """Danh sách giao dịch nạp tiền cho trang quản trị (mới nhất trước)."""
     if trang_thai and trang_thai not in TRANG_THAI_NAN_TIEN:
@@ -483,7 +584,49 @@ async def lay_yeu_cau_nap_tien(trang_thai: str | None = None) -> list:
     cursor = database["giao_dich"].find(dieu_kien).sort("ngay_tao", -1).limit(300)
     danh_sach = await cursor.to_list(length=300)
 
-    # Ghép tên người nộp để admin đối chiếu nhanh
+    id_nguoi_dung = {
+        _object_id(dong.get("id_nguoi_dung"))
+        for dong in danh_sach
+        if dong.get("id_nguoi_dung")
+    }
+    id_nguoi_dung.discard(None)
+
+    nguoi_dung = {}
+    if id_nguoi_dung:
+        async for nd in database["nguoi_dung"].find(
+            {"_id": {"$in": list(id_nguoi_dung)}},
+            {"ten_tk": 1, "ho_ten": 1, "email": 1},
+        ):
+            nguoi_dung[str(nd["_id"])] = nd
+
+    ket_qua = []
+    for dong in danh_sach:
+        chuan_hoa = _chuan_hoa_giao_dich(dong)
+        nd = nguoi_dung.get(str(dong.get("id_nguoi_dung", "")))
+        if nd:
+            chuan_hoa["ten_tk"] = nd.get("ten_tk", "")
+            chuan_hoa["ho_ten"] = nd.get("ho_ten", "")
+            chuan_hoa["email"] = nd.get("email", "")
+        ket_qua.append(chuan_hoa)
+
+    return ket_qua
+
+
+async def lay_yeu_cau_rut_tien(trang_thai: str | None = None) -> list:
+    """Danh sách yêu cầu rút tiền cho trang quản trị (mới nhất trước)."""
+    if trang_thai and trang_thai not in TRANG_THAI_RUT_TIEN:
+        raise ValueError(
+            "Trạng thái không hợp lệ. Nhận một trong: "
+            + ", ".join(TRANG_THAI_RUT_TIEN)
+        )
+
+    dieu_kien = {"loai_giao_dich": "Rut_Tien"}
+    if trang_thai:
+        dieu_kien["trang_thai"] = trang_thai
+
+    cursor = database["giao_dich"].find(dieu_kien).sort("ngay_tao", -1).limit(300)
+    danh_sach = await cursor.to_list(length=300)
+
     id_nguoi_dung = {
         _object_id(dong.get("id_nguoi_dung"))
         for dong in danh_sach
@@ -685,6 +828,169 @@ async def tu_choi_yeu_cau_nap_tien(
         await _ghi_nhat_ky(
             id_quan_tri_vien,
             "Tu_Choi_Nap_Tien",
+            f"giao_dich:{ma or giao_dich['_id']}",
+            ly_do,
+        )
+    except Exception:
+        pass
+
+    return {"giao_dich": _chuan_hoa_giao_dich(giao_dich)}
+
+
+async def duyet_yeu_cau_rut_tien(
+    id_giao_dich: str,
+    id_quan_tri_vien: ObjectId,
+    ghi_chu: str = "",
+    ma_giao_dich_ngan_hang: str = "",
+) -> dict:
+    """Admin xác nhận đã chuyển khoản rút tiền -> hoàn tất (tiền đã trừ khi tạo)."""
+    id_gd = _object_id(id_giao_dich)
+    if not id_gd:
+        raise KhongTimThayGiaoDichError("Không tìm thấy yêu cầu rút tiền.")
+
+    now = datetime.now(timezone.utc)
+    giao_dich = await database["giao_dich"].find_one_and_update(
+        {
+            "_id": id_gd,
+            "loai_giao_dich": "Rut_Tien",
+            "trang_thai": "Cho_Xu_Ly",
+        },
+        {
+            "$set": {
+                "trang_thai": "Thanh_cong",
+                "id_nguoi_duyet": id_quan_tri_vien,
+                "ghi_chu_duyet": ghi_chu.strip(),
+                "ma_giao_dich_ngan_hang": ma_giao_dich_ngan_hang.strip(),
+                "ngay_duyet": now,
+                "thoi_gian_hoan_tat": now,
+            }
+        },
+        return_document=True,
+    )
+    if not giao_dich:
+        co = await database["giao_dich"].find_one({
+            "_id": id_gd,
+            "loai_giao_dich": "Rut_Tien",
+        })
+        if not co:
+            raise KhongTimThayGiaoDichError("Không tìm thấy yêu cầu rút tiền.")
+        raise GiaoDichDaXuLyError("Yêu cầu này đã được xử lý trước đó.")
+
+    id_nguoi_dung = _object_id(giao_dich.get("id_nguoi_dung"))
+    so_tien = _so(giao_dich["so_tien"])
+    ma = giao_dich.get("ma_giao_dich", "")
+
+    if id_nguoi_dung:
+        # Giảm số dư tạm giữ (tiền đã chuyển ra ngoài)
+        vi = await _dam_bao_so_du(id_nguoi_dung)
+        so_du_tam_giu_hien_tai = _so(vi.get("so_du_tam_giu"))
+        so_du_tam_giu_sau = max(0.0, round(so_du_tam_giu_hien_tai - so_tien, 2))
+        await database["so_du"].update_one(
+            {"_id": vi["_id"]},
+            {"$set": {"so_du_tam_giu": _tien(so_du_tam_giu_sau), "ngay_cap_nhat": now}},
+        )
+        try:
+            await tao_thong_bao(
+                id_nguoi_dung,
+                loai_thong_bao="Vi",
+                tieu_de=f"Rút {_dinh_dang_tien(so_tien)} đã được duyệt ✅",
+                noi_dung=(
+                    f"Mã yêu cầu {ma} đã được xử lý. Tiền sẽ về tài khoản ngân hàng của bạn."
+                    + (f" Mã GD NH: {ma_giao_dich_ngan_hang.strip()}." if ma_giao_dich_ngan_hang.strip() else "")
+                ),
+                loai_doi_tuong=f"rut_tien:{giao_dich['_id']}",
+            )
+        except Exception:
+            pass
+
+    try:
+        await _ghi_nhat_ky(
+            id_quan_tri_vien,
+            "Duyet_Rut_Tien",
+            f"giao_dich:{ma or giao_dich['_id']}",
+            ghi_chu,
+        )
+    except Exception:
+        pass
+
+    return {"giao_dich": _chuan_hoa_giao_dich(giao_dich)}
+
+
+async def tu_choi_yeu_cau_rut_tien(
+    id_giao_dich: str,
+    id_quan_tri_vien: ObjectId,
+    ly_do: str,
+) -> dict:
+    """Admin từ chối yêu cầu rút tiền -> hoàn tiền về ví."""
+    id_gd = _object_id(id_giao_dich)
+    if not id_gd:
+        raise KhongTimThayGiaoDichError("Không tìm thấy yêu cầu rút tiền.")
+    if not ly_do.strip():
+        raise GiaTriKhongHopLeError("Vui lòng nhập lý do từ chối.")
+
+    now = datetime.now(timezone.utc)
+    giao_dich = await database["giao_dich"].find_one_and_update(
+        {
+            "_id": id_gd,
+            "loai_giao_dich": "Rut_Tien",
+            "trang_thai": "Cho_Xu_Ly",
+        },
+        {
+            "$set": {
+                "trang_thai": "That_bai",
+                "id_nguoi_duyet": id_quan_tri_vien,
+                "ly_do_tu_choi": ly_do.strip(),
+                "ngay_duyet": now,
+                "thoi_gian_hoan_tat": now,
+            }
+        },
+        return_document=True,
+    )
+    if not giao_dich:
+        co = await database["giao_dich"].find_one({
+            "_id": id_gd,
+            "loai_giao_dich": "Rut_Tien",
+        })
+        if not co:
+            raise KhongTimThayGiaoDichError("Không tìm thấy yêu cầu rút tiền.")
+        raise GiaoDichDaXuLyError("Yêu cầu này đã được xử lý trước đó.")
+
+    id_nguoi_dung = _object_id(giao_dich.get("id_nguoi_dung"))
+    so_tien = _so(giao_dich["so_tien"])
+    ma = giao_dich.get("ma_giao_dich", "")
+
+    # Hoàn tiền về ví (bỏ khỏi tạm giữ)
+    if id_nguoi_dung:
+        vi = await _dam_bao_so_du(id_nguoi_dung)
+        so_du_sau = round(_so(vi.get("so_du")) + so_tien, 2)
+        so_du_tam_giu_sau = max(0.0, round(_so(vi.get("so_du_tam_giu")) - so_tien, 2))
+        await database["so_du"].update_one(
+            {"_id": vi["_id"]},
+            {"$set": {"so_du": _tien(so_du_sau), "so_du_tam_giu": _tien(so_du_tam_giu_sau), "ngay_cap_nhat": now}},
+        )
+        await database["bien_dong_so_du"].insert_one({
+            "id_giao_dich": giao_dich["_id"],
+            "id_so_du": vi["_id"],
+            "loai_bien_dong": "Tang",
+            "so_tien": _tien(so_tien),
+            "so_du": _tien(so_du_sau),
+            "ngay_tao": now,
+        })
+        try:
+            await tao_thong_bao(
+                id_nguoi_dung,
+                loai_thong_bao="Vi",
+                tieu_de=f"Yêu cầu rút {_dinh_dang_tien(so_tien)} bị từ chối 🚫",
+                noi_dung=f"Mã {ma}: {ly_do.strip()} — tiền đã hoàn lại vào ví.",
+                loai_doi_tuong=f"rut_tien:{giao_dich['_id']}",
+            )
+        except Exception:
+            pass
+
+    try:
+        await _ghi_nhat_ky(
+            id_quan_tri_vien,
+            "Tu_Choi_Rut_Tien",
             f"giao_dich:{ma or giao_dich['_id']}",
             ly_do,
         )

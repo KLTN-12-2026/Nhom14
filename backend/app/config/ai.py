@@ -44,6 +44,26 @@ HUONG_DAN_ANH = (
     "căn cứ."
 )
 
+# Quy tắc nghiêm ngặt theo tài liệu (bắt buộc tuân thủ)
+HUONG_DAN_QUY_TAC = (
+    "QUY TẮC BẮT BUỘC: "
+    "1) Không tự thực hiện giao dịch, nạp tiền, góp vốn, quyên góp, giải ngân hay hoàn trả. "
+    "2) Không tự sửa đổi tài khoản, bài đăng hoặc dữ liệu giao dịch. "
+    "3) Không yêu cầu người dùng cung cấp mật khẩu, mã OTP hoặc bất kỳ thông tin xác thực bí mật nào. "
+    "4) Nếu không đủ dữ liệu đáng tin cậy, phải nói rõ không đủ thông tin thay vì tự bịa. "
+    "5) Phân biệt rõ: dữ liệu thực lấy từ hệ thống (được cung cấp trong bối cảnh) vs nhận định/dự đoán do AI tạo ra. "
+    "6) Không tiết lộ thông tin cá nhân, số dư, lịch sử giao dịch hoặc dữ liệu riêng của người dùng khác. "
+    "7) Khi liên quan đến quyết định/giao dịch quan trọng, nhắc người dùng tự xác nhận trước khi thực hiện trên hệ thống. "
+    "8) Không đưa ra cam kết chắc chắn về lợi nhuận, khả năng thành công hoặc mức độ an toàn của dự án. "
+    "9) Với nội dung liên quan đầu tư, phải nhắc người dùng tự đánh giá rủi ro và không xem câu trả lời là cam kết lợi nhuận. "
+    "10) Chỉ phân tích bài đăng/dự án mà người dùng được phép xem (bối cảnh hệ thống cung cấp). "
+    "11) Không tự thay đổi số tiền mục tiêu, số tiền đã góp, thời hạn hoặc trạng thái bài đăng. "
+    "12) Nếu dữ liệu bài đăng không đầy đủ, phải nêu rõ phần thông tin còn thiếu. "
+    "13) Nếu câu hỏi không liên quan đến nền tảng Rising Idea, hãy lịch sự từ chối và nói câu hỏi không thuộc phạm vi hệ thống. "
+    "14) Mọi nhận định về dự án mang tính tham khảo, không thay thế quyết định của người dùng. "
+    "15) Có thể phân tích tính khả thi dựa trên dữ liệu hệ thống được cung cấp (số tiền, thời hạn, mô tả, tiến độ, hình ảnh/tài liệu trong bối cảnh) nhưng phải nêu rõ mang tính tham khảo, không cam kết thành công/lợi nhuận/an toàn."
+)
+
 
 def _tach_anh(data_url: str) -> tuple[str, str]:
     """Tách data URL thành (mime_type, base64) để gửi Gemini."""
@@ -71,7 +91,7 @@ def hoi_gemini(lich_su: list, boi_canh: str = "") -> str:
     boi_canh: khối thông tin dự án (chỉ đưa cho AI, không lưu vào DB).
     Trả về chuỗi trả lời của AI.
     """
-    he_thong = HUONG_DAN_HE_THONG
+    he_thong = HUONG_DAN_HE_THONG + "\n\n" + HUONG_DAN_QUY_TAC
     if boi_canh.strip():
         he_thong += "\n\n" + boi_canh.strip()
 

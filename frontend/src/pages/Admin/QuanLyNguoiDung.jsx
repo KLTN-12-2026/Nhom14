@@ -46,10 +46,12 @@ export default function QuanLyNguoiDung() {
   const [ly_do, setLyDo] = useState('');
   const [trang, setTrang] = useState(1);
   const [nhat_ky, setNhatKy] = useState(() => docNhatKy());
-
+  const [trangNhatKy, setTrangNhatKy] = useState(1);
+ 
   const lam_moi = () => {
     setNguoiDung(layDanhSachNguoiDung());
     setNhatKy(docNhatKy());
+    setTrangNhatKy(1);
   };
 
   // Mở trang admin: khớp danh sách + nhật ký thật từ BE (nếu BE chạy)
@@ -80,6 +82,15 @@ export default function QuanLyNguoiDung() {
   const hien_thi_trang = hien_thi.slice(
     (trangChot - 1) * SO_TRANG_KICH_THUOC,
     trangChot * SO_TRANG_KICH_THUOC
+  );
+
+  // Phân trang nhật ký quản trị (10 dòng/trang)
+  const SO_NHAT_KY_TRANG = 10;
+  const soTrangNhatKy = Math.max(1, Math.ceil(nhat_ky.length / SO_NHAT_KY_TRANG));
+  const trangNhatKyChot = Math.min(trangNhatKy, soTrangNhatKy);
+  const nhat_ky_trang = nhat_ky.slice(
+    (trangNhatKyChot - 1) * SO_NHAT_KY_TRANG,
+    trangNhatKyChot * SO_NHAT_KY_TRANG
   );
 
   // Chạy một thao tác quản trị (khóa/mở/đổi quyền) - BE-first, lỗi → toast
@@ -294,37 +305,40 @@ export default function QuanLyNguoiDung() {
 
         {/* Nhật ký quản trị theo collection nhat_ky_quan_tri */}
         <section className="mt-10">
-          <h2 className="mb-3 text-xl font-bold">Nhật ký quản trị (nhat_ky_quan_tri)</h2>
+          <h2 className="mb-3 text-xl font-bold">Nhật ký quản trị</h2>
           {nhat_ky.length ? (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-              <table className="w-full min-w-[700px] text-left text-sm">
-                <thead className="bg-slate-100 text-slate-600">
-                  <tr>
-                    <th className="p-4">Thời điểm</th>
-                    <th className="p-4">Quản trị viên</th>
-                    <th className="p-4">Hành động</th>
-                    <th className="p-4">Đối tượng</th>
-                    <th className="p-4">Lý do</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {nhat_ky.map((dong) => (
-                    <tr key={dong.id} className="border-t border-slate-100">
-                      <td className="p-4">{ngay(dong.ngay_tao)}</td>
-                      <td className="p-4">
-                        {dong.ho_ten_quan_tri_vien ||
-                          (dong.id_quan_tri_vien
-                            ? `@${dong.id_quan_tri_vien}`
-                            : '—')}
-                      </td>
-                      <td className="p-4 font-semibold">{dong.hanh_dong}</td>
-                      <td className="p-4">{dong.loai_doi_tuong}</td>
-                      <td className="p-4 text-slate-600">{dong.ly_do || '—'}</td>
+            <>
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="w-full min-w-[700px] text-left text-sm">
+                  <thead className="bg-slate-100 text-slate-600">
+                    <tr>
+                      <th className="p-4">Thời điểm</th>
+                      <th className="p-4">Quản trị viên</th>
+                      <th className="p-4">Hành động</th>
+                      <th className="p-4">Đối tượng</th>
+                      <th className="p-4">Lý do</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {nhat_ky_trang.map((dong) => (
+                      <tr key={dong.id} className="border-t border-slate-100">
+                        <td className="p-4">{ngay(dong.ngay_tao)}</td>
+                        <td className="p-4">
+                          {dong.ho_ten_quan_tri_vien ||
+                            (dong.id_quan_tri_vien
+                              ? `@${dong.id_quan_tri_vien}`
+                              : '—')}
+                        </td>
+                        <td className="p-4 font-semibold">{dong.hanh_dong}</td>
+                        <td className="p-4">{dong.loai_doi_tuong}</td>
+                        <td className="p-4 text-slate-600">{dong.ly_do || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <PhanTrang trang={trangNhatKyChot} soTrang={soTrangNhatKy} onDoiTrang={setTrangNhatKy} />
+            </>
           ) : (
             <p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">
               Chưa có thao tác quản trị nào được ghi nhận.
@@ -332,11 +346,11 @@ export default function QuanLyNguoiDung() {
           )}
         </section>
 
-        <p className="mt-6 text-xs text-slate-500">
+        {/* <p className="mt-6 text-xs text-slate-500">
           Dữ liệu lấy ưu tiên từ BE (GET /api/admin/nguoi-dung, nhat_ky_quan_tri);
           BE tắt tự rơi về bản demo localStorage. Người dùng bị khóa bị chặn đăng
           nhập cả phía BE lẫn phía FE.
-        </p>
+        </p> */}
     </KhungQuanTri>
   );
 }

@@ -16,6 +16,7 @@ from app.routers.admin import router as admin_bai_dang_router
 from app.routers.so_du import router as so_du_router
 from app.routers.admin_nguoi_dung import router as admin_nguoi_dung_router
 from app.routers.admin_nap_tien import router as admin_nap_tien_router
+from app.routers.admin_rut_tien import router as admin_rut_tien_router
 from app.routers.khoan_gop import router as khoan_gop_router
 from app.routers.to_cao import router as to_cao_router
 from app.routers.thong_bao import router as thong_bao_router
@@ -63,6 +64,7 @@ app.include_router(admin_bai_dang_router)
 app.include_router(so_du_router)
 app.include_router(admin_nguoi_dung_router)
 app.include_router(admin_nap_tien_router)
+app.include_router(admin_rut_tien_router)
 app.include_router(khoan_gop_router)
 app.include_router(to_cao_router)
 app.include_router(thong_bao_router)

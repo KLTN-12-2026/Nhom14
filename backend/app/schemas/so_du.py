@@ -41,7 +41,7 @@ class DuyetNapTienRequest(BaseModel):
 
 
 class TuChoiNapTienRequest(BaseModel):
-    """Admin từ chối yêu cầu nạp tiền, bắt buộc ghi lý do."""
+    """Admin từ chối yêu cầu nạp/từ chối, bắt buộc ghi lý do."""
     model_config = ConfigDict(str_strip_whitespace=True)
 
     ly_do: str = Field(
@@ -49,3 +49,26 @@ class TuChoiNapTienRequest(BaseModel):
         max_length=500,
         description="Lý do từ chối (hiển thị cho người dùng)",
     )
+
+
+class RutTienRequest(BaseModel):
+    """Yêu cầu rút tiền từ ví về ngân hàng (US16)."""
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    so_tien: float = Field(
+        gt=0,
+        le=500_000_000_000,
+        description="Số tiền rút (> 0), đơn vị VND",
+    )
+    ten_ngan_hang: str = Field(min_length=1, max_length=200)
+    so_tai_khoan: str = Field(min_length=6, max_length=30)
+    ten_chu_tai_khoan: str = Field(min_length=1, max_length=200)
+    mo_ta: str = Field(default="", max_length=500)
+
+
+class DuyetRutTienRequest(BaseModel):
+    """Admin xác nhận đã chuyển khoản rút tiền."""
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    ghi_chu: str = Field(default="", max_length=500)
+    ma_giao_dich_ngan_hang: str = Field(default="", max_length=100)

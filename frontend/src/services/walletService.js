@@ -61,6 +61,10 @@ function chuanHoaGiaoDich(g) {
     ngay_tao: g.ngay_tao || '',
     thoi_gian_hoan_tat: g.thoi_gian_hoan_tat || g.ngay_tao || '',
     tu_be: Boolean(g.id && !g.tu_local),
+    ten_ngan_hang: g.ten_ngan_hang || '',
+    so_tai_khoan: g.so_tai_khoan || '',
+    ten_chu_tai_khoan: g.ten_chu_tai_khoan || '',
+    ma_giao_dich_ngan_hang: g.ma_giao_dich_ngan_hang || '',
   };
 }
 
@@ -85,7 +89,6 @@ export function getWallet() {
   const giao_dich_be = (cache?.giao_dich || []).map(chuanHoaGiaoDich);
   const giao_dich_local = getTransactions().map(chuanHoaGiaoDich);
 
-  // Gộp lịch sử: BE trước, demo sau; trùng id giữ 1 (dòng BE)
   const da_co = new Set(giao_dich_be.map((g) => g.id_giao_dich));
   const giao_dich = [
     ...giao_dich_be,
@@ -96,10 +99,58 @@ export function getWallet() {
     soDu: cache && typeof cache.so_du === 'number'
       ? cache.so_du
       : getUser().so_du,
+    soDuTamGiu: cache && typeof cache.so_du_tam_giu === 'number'
+      ? cache.so_du_tam_giu
+      : 0,
     giaoDich: giao_dich,
     tu_be: Boolean(cache && typeof cache.so_du === 'number'),
   };
 }
+
+// Yêu cầu rút tiền (US16) - BE-first
+export async function rutTien({ soTien, tenNganHang, soTaiKhoan, tenChuTaiKhoan, moTa = '' }) {
+  const amount = Number(soTien);
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount)) {
+    return { thanhCong: false, loi: 'Số tiền phải là số nguyên dương.' };
+  }
+  if (amount < 50000) {
+    return { thanhCong: false, loi: 'Số tiền rút tối thiểu là 50.000 VNĐ.' };
+  }
+  const session = getSession();
+  if (!session) {
+    return { thanhCong: false, loi: 'Vui lòng đăng nhập.' };
+  }
+  try {
+    const ket_qua = await goiApi('/api/so-du/rut-tien', {
+      method: 'POST',
+      body: {
+        so_tien: amount,
+        ten_ngan_hang: tenNganHang,
+        so_tai_khoan: soTaiKhoan,
+        ten_chu_tai_khoan: tenChuTaiKhoan,
+        mo_ta: moTa.trim(),
+      },
+    });
+    // Cập nhật cache: số dư giảm, thêm giao dịch
+    const vi = docCacheBe() || {};
+    const soDuMoi = vi.so_du != null ? Number(vi.so_du) - amount : undefined;
+    const soDuTamGiuMoi = vi.so_du_tam_giu != null ? Number(vi.so_du_tam_giu) + amount : amount;
+    luuCacheBe({
+      ...vi,
+      so_du: soDuMoi,
+      so_du_tam_giu: soDuTamGiuMoi,
+      giao_dich: [ket_qua.giao_dich, ...(vi.giao_dich || [])],
+    });
+    if (typeof soDuMoi === 'number') updateUser({ so_du: soDuMoi });
+    return { thanhCong: true, giaoDich: chuanHoaGiaoDich(ket_qua.giao_dich) };
+  } catch (error) {
+    if (error.message !== LOI_KHONG_KET_NOI) {
+      return { thanhCong: false, loi: error.message };
+    }
+    return { thanhCong: false, loi: 'Không thể kết nối máy chủ. Vui lòng thử lại.' };
+  }
+}
+
 
 // Nạp tiền: BE-first, tạo YÊU CẦU chờ duyệt kèm mã chuyển khoản.
 // Tiền CHỈ được cộng vào ví sau khi quản trị viên đối chiếu sao kê ngân
@@ -354,6 +405,7 @@ export function getSoDu() {
       id_nguoi_dung: cache.id_nguoi_dung || getSession()?.ten_tk || '',
       don_vi_tien_te: cache.don_vi_tien_te || 'VND',
       so_du: cache.so_du,
+      so_du_tam_giu: typeof cache.so_du_tam_giu === 'number' ? cache.so_du_tam_giu : 0,
       trang_thai: cache.trang_thai || 'Hoat_Dong',
       ngay_tao: cache.ngay_tao || '',
       ngay_cap_nhat: cache.ngay_cap_nhat || '',
@@ -366,6 +418,7 @@ export function getSoDu() {
     id_nguoi_dung: user.ten_tk || '',
     don_vi_tien_te: 'VND',
     so_du: user.so_du || 0,
+    so_du_tam_giu: 0,
     trang_thai: 'Hoat_Dong',
     ngay_tao: '',
     ngay_cap_nhat: '',
