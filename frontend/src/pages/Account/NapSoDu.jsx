@@ -110,6 +110,7 @@ export default function NapSoDu() {
   const [rutSoTK, setRutSoTK] = useState('');
   const [rutTenChuTK, setRutTenChuTK] = useState('');
   const [dangRut, setDangRut] = useState(false);
+  const [cheDo, setCheDo] = useState('nap'); // 'nap' | 'rut'
 
   // Mở trang: khớp ví thật từ BE + tải cấu hình ngân hàng nhận tiền
   useEffect(() => {
@@ -351,6 +352,26 @@ export default function NapSoDu() {
         </div>
 
         {/* Form tạo yêu cầu nạp tiền */}
+        {/* Chuyển chế độ Nạp / Rút */}
+        <div className="mt-6 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1.5">
+          <button
+            type="button"
+            onClick={() => setCheDo('nap')}
+            className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${cheDo === 'nap' ? 'bg-white text-amber-700 shadow-sm ring-1 ring-amber-200' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            Nạp số dư
+          </button>
+          <button
+            type="button"
+            onClick={() => setCheDo('rut')}
+            className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${cheDo === 'rut' ? 'bg-white text-amber-700 shadow-sm ring-1 ring-amber-200' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            Rút tiền
+          </button>
+        </div>
+
+{cheDo === 'nap' && (
+        <>
         <form
           className="mt-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8"
           onSubmit={handleSubmit}
@@ -478,8 +499,11 @@ export default function NapSoDu() {
             </ul>
           </section>
         )}
+     </>
+        )}
 
-        {/* Rút tiền */}
+        {cheDo === 'rut' && (
+        <>
         <form className="mt-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8" onSubmit={handleRutTien}>
           <h2 className="font-inknut text-xl font-extrabold text-gray-900">Rút tiền về ngân hàng</h2>
           <p className="mt-1 text-sm text-gray-500">Tối thiểu 50.000 VNĐ. Số tiền sẽ tạm giữ đến khi admin duyệt.</p>
@@ -522,6 +546,9 @@ export default function NapSoDu() {
         )}
 
         {/* Liên kết phụ */}
+        </>
+        )}
+
         <div className="mt-6 flex flex-wrap justify-center gap-3 pb-8 text-sm">
           <Link to="/lich-su-so-du" className="rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-semibold text-gray-700 shadow-sm transition hover:border-amber-400 hover:text-amber-700">📜 Lịch sử số dư</Link>
           <Link to="/thong-tin-ca-nhan" className="rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-semibold text-gray-700 shadow-sm transition hover:border-amber-400 hover:text-amber-700">Thông tin cá nhân</Link>
