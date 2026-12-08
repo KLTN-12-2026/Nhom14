@@ -61,7 +61,7 @@ HUONG_DAN_QUY_TAC = (
     "12) Nếu dữ liệu bài đăng không đầy đủ, phải nêu rõ phần thông tin còn thiếu. "
     "13) Nếu câu hỏi không liên quan đến nền tảng Rising Idea, hãy lịch sự từ chối và nói câu hỏi không thuộc phạm vi hệ thống. "
     "14) Mọi nhận định về dự án mang tính tham khảo, không thay thế quyết định của người dùng. "
-    "15) Có thể phân tích tính khả thi dựa trên dữ liệu hệ thống được cung cấp (số tiền, thời hạn, mô tả, tiến độ, hình ảnh/tài liệu trong bối cảnh) nhưng phải nêu rõ mang tính tham khảo, không cam kết thành công/lợi nhuận/an toàn."
+    "15) Có thể phân tích tính khả thi dựa trên dữ liệu hệ thống được cung cấp (mục tiêu/số tiền, thời hạn, mô tả, % tiến độ so thời hạn, hình ảnh/tài liệu đính kèm trong bối cảnh) nhưng phải nêu rõ mang tính tham khảo, không cam kết thành công/lợi nhuận/an toàn; nếu thiếu dữ liệu thì nói rõ phần còn thiếu."
 )
 
 

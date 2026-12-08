@@ -134,6 +134,24 @@ async def _boi_canh_du_an(id_bai_dang: str | None) -> str:
             f"{vi.get('trang_thai', '(không rõ)')}."
         )
 
+    try:
+        so_anh = await database["hinh_anh_bai_dang"].count_documents({"id_bai_dang": id_object})
+        dong.append(f"- Hình ảnh đính kèm (trong bài): {so_anh} ảnh (nếu người dùng gửi ảnh trong chat thì đánh giá ảnh đó kèm ngữ cảnh trên).")
+    except Exception:
+        pass
+
+    try:
+        tai_lieu_list = await database["tai_lieu_bai_dang"].find(
+            {"id_bai_dang": id_object}
+        ).sort("ngay_tai_len", 1).to_list(20)
+        if tai_lieu_list:
+            ten_tl = [str(tl.get("ten_file") or "tài liệu") for tl in tai_lieu_list]
+            dong.append(f"- Tài liệu đính kèm (PDF): {', '.join(ten_tl)}")
+        else:
+            dong.append("- Tài liệu đính kèm (PDF): không có")
+    except Exception:
+        pass
+
     return "\n".join(dong)
 
 
