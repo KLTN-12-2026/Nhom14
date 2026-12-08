@@ -558,7 +558,7 @@ export default function NapSoDu() {
       {/* Modal QR chuyển khoản */}
       {yeu_cau && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-4 py-8 backdrop-blur-sm"
           onMouseDown={(e) => {
             // Click ra ngoài chỉ ĐÓNG modal — KHÔNG huỷ yêu cầu nạp tiền.
             // Người dùng có thể mở lại QR từ lịch sử; muốn huỷ phải bấm

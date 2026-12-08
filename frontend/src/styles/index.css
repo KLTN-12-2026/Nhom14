@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inknut+Antiqua:wght@300;400;700&display=swap');
+﻿@import url('https://fonts.googleapis.com/css2?family=Inknut+Antiqua:wght@300;400;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
@@ -58,4 +58,209 @@ input[type="password"]::-ms-clear {
 
 html {
   scroll-behavior: smooth;
+  overflow-y: scroll; /* lu?n gi? ch? thanh cu?n ?? tr?nh layout b? nh?y */
+  scrollbar-gutter: stable;
 }
+
+body {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* ===========================
+   Seasonal theme (data-season on <html>)
+   =========================== */
+:root[data-season="spring"] {
+  --season-page-bg: linear-gradient(135deg, #fff7ed 0%, #fdf2f8 38%, #ecfdf5 100%);
+  --season-header-bg: linear-gradient(90deg, #fce7f3 0%, #fff7ed 45%, #dcfce7 100%);
+  --season-accent-bar: linear-gradient(90deg, #34d399 0%, #fb7185 45%, #fbbf24 100%);
+  --season-card-border: #fbcfe8;
+  --season-glow: rgba(251, 113, 133, 0.14);
+  --season-blob-a: rgba(251, 113, 133, 0.22);
+  --season-blob-b: rgba(52, 211, 153, 0.18);
+  --season-chip-bg: #fce7f3;
+  --season-chip-text: #9d174d;
+  --season-link-hover: #be185d;
+}
+
+:root[data-season="summer"] {
+  --season-page-bg: linear-gradient(135deg, #ecfeff 0%, #eff6ff 40%, #fefce8 100%);
+  --season-header-bg: linear-gradient(90deg, #cffafe 0%, #dbeafe 45%, #fef9c3 100%);
+  --season-accent-bar: linear-gradient(90deg, #06b6d4 0%, #3b82f6 45%, #f59e0b 100%);
+  --season-card-border: #bae6fd;
+  --season-glow: rgba(59, 130, 246, 0.14);
+  --season-blob-a: rgba(34, 211, 238, 0.22);
+  --season-blob-b: rgba(250, 204, 21, 0.2);
+  --season-chip-bg: #dbeafe;
+  --season-chip-text: #1d4ed8;
+  --season-link-hover: #0369a1;
+}
+
+:root[data-season="autumn"] {
+  --season-page-bg: linear-gradient(135deg, #fffbeb 0%, #fff7ed 42%, #fff1f2 100%);
+  --season-header-bg: linear-gradient(90deg, #fef3c7 0%, #ffedd5 45%, #ffe4e6 100%);
+  --season-accent-bar: linear-gradient(90deg, #8b5cf6 0%, #fb7185 45%, #f59e0b 100%);
+  --season-card-border: #fde68a;
+  --season-glow: rgba(245, 158, 11, 0.16);
+  --season-blob-a: rgba(251, 146, 60, 0.22);
+  --season-blob-b: rgba(244, 63, 94, 0.14);
+  --season-chip-bg: #fef3c7;
+  --season-chip-text: #92400e;
+  --season-link-hover: #b45309;
+}
+
+:root[data-season="winter"] {
+  --season-page-bg: linear-gradient(135deg, #eff6ff 0%, #eef2ff 40%, #f8fafc 100%);
+  --season-header-bg: linear-gradient(90deg, #dbeafe 0%, #e0e7ff 45%, #e2e8f0 100%);
+  --season-accent-bar: linear-gradient(90deg, #38bdf8 0%, #818cf8 45%, #a78bfa 100%);
+  --season-card-border: #bfdbfe;
+  --season-glow: rgba(99, 102, 241, 0.14);
+  --season-blob-a: rgba(96, 165, 250, 0.22);
+  --season-blob-b: rgba(167, 139, 250, 0.18);
+  --season-chip-bg: #dbeafe;
+  --season-chip-text: #1e40af;
+  --season-link-hover: #4338ca;
+}
+
+/* Fallback / off: neutral look */
+:root:not([data-season]) {
+  --season-page-bg: #f8fafc;
+  --season-header-bg: #f8fafc;
+  --season-accent-bar: linear-gradient(90deg, #8b5cf6 0%, #fb7185 45%, #f59e0b 100%);
+  --season-card-border: #e5e7eb;
+  --season-glow: rgba(0, 0, 0, 0.06);
+  --season-blob-a: transparent;
+  --season-blob-b: transparent;
+  --season-chip-bg: #f3f4f6;
+  --season-chip-text: #374151;
+  --season-link-hover: #b45309;
+}
+
+.season-page {
+  background: var(--season-page-bg);
+  position: relative;
+  overflow-x: hidden;
+}
+
+.season-page > * {
+  position: relative;
+  z-index: 1;
+}
+
+.season-page::before,
+.season-page::after {
+  content: '';
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(2px);
+}
+
+.season-page::before {
+  width: 220px;
+  height: 220px;
+  top: 90px;
+  right: -60px;
+  background: var(--season-blob-a);
+}
+
+.season-page::after {
+  width: 180px;
+  height: 180px;
+  bottom: 120px;
+  left: -40px;
+  background: var(--season-blob-b);
+}
+
+.season-accent-bar {
+  height: 6px;
+  background: var(--season-accent-bar);
+}
+
+.season-card {
+  border: 1px solid var(--season-card-border);
+  box-shadow: 0 10px 30px -12px var(--season-glow);
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.season-card-header {
+  background: var(--season-header-bg);
+  border-bottom: 1px solid var(--season-card-border);
+}
+
+.season-chip {
+  background: var(--season-chip-bg);
+  color: var(--season-chip-text);
+}
+
+.season-link-hover:hover {
+  color: var(--season-link-hover);
+}
+
+
+
+
+/* Global seasonal background */
+html[data-season] body {
+  background: var(--season-page-bg) !important;
+  min-height: 100vh;
+}
+
+/* Make root transparent so seasonal body bg shows through */
+html[data-season] #root {
+  background: transparent;
+}
+
+@keyframes season-fall {
+  0% { transform: translate3d(0,-10vh,0) rotate(0deg); opacity: 0; }
+  10% { opacity: .9; }
+  100% { transform: translate3d(var(--drift, 40px), 110vh, 0) rotate(360deg); opacity: 0.15; }
+}
+@keyframes season-float {
+  0%,100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-14px) rotate(8deg); }
+}
+@keyframes season-sway {
+  0%,100% { transform: translateX(0px) rotate(-6deg); }
+  50% { transform: translateX(18px) rotate(6deg); }
+}
+
+.season-fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  overflow: hidden;
+}
+.season-fx-item {
+  position: absolute;
+  top: -10vh;
+  user-select: none;
+  animation-name: season-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,0.08));
+}
+.season-fx-corner {
+  position: fixed;
+  pointer-events: none;
+  z-index: 41;
+  opacity: 0.9;
+  animation: season-float 4s ease-in-out infinite;
+}
+.season-fx-corner.left { left: 10px; top: 76px; font-size: 28px; }
+.season-fx-corner.right { right: 14px; top: 84px; font-size: 28px; animation-delay: .8s; }
+
+.season-banner {
+  background: var(--season-accent-bar);
+  color: white;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  letter-spacing: 0.02em;
+}
+
+html:not([data-season]) .season-page::before,
+html:not([data-season]) .season-page::after { display: none !important; }
+html:not([data-season]) .season-accent-bar { opacity: 0.25; }

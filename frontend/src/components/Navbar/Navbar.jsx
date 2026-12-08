@@ -70,6 +70,7 @@ const Navbar = () => {
 
   return (
     <nav className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+      <div className="season-accent-bar" style={{ height: '4px' }} aria-hidden="true" />
       <div className="flex h-12 w-full items-stretch sm:h-14">
 
         {/* Logo bên trái */}

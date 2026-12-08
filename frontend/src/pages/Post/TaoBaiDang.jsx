@@ -56,21 +56,22 @@ export default function TaoBaiDang() {
   }
 
   return (
-    <div className="min-h-screen bg-yellow-50/50">
+    <div className="season-page min-h-screen">
       <Navbar />
+      <div className="season-accent-bar" aria-hidden="true" />
 
       <main className="mx-auto max-w-5xl px-4 py-8 md:px-6">
         <div className="mb-6 text-sm text-gray-500">
-          <Link to="/" className="hover:text-yellow-700">
+          <Link to="/" className="season-link-hover">
             Trang chủ
           </Link>
           {' / '}
           <span className="text-gray-800">Tạo bài đăng</span>
         </div>
 
-        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="border-b border-gray-200 bg-yellow-100 px-6 py-6 md:px-8">
-            <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-yellow-800">
+        <section className="season-card overflow-hidden rounded-2xl">
+          <div className="season-card-header px-6 py-6 md:px-8">
+            <p className="season-chip mb-2 inline-block rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider">
               Rising Idea
             </p>
             <h1 className="text-2xl font-bold text-gray-900 md:text-3xl">

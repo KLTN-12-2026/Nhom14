@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import AppRoutes from './routes/AppRoutes';
 import ToanCanhThongBao from './components/ThongBao/ToanCanhThongBao';
+import SeasonSwitcher from './components/Common/SeasonSwitcher';
+import SeasonEffects from './components/Common/SeasonEffects';
 import { dongBoTuBe } from './services/postService';
 import { dongBoAdminTuBe } from './services/adminService';
 import { dongBoNguoiDungTuBe } from './services/adminUserService';
@@ -45,6 +47,9 @@ function App() {
       <AppRoutes />
       {/* Toast + modal xác nhận toàn cục (thay alert/confirm của trình duyệt) */}
       <ToanCanhThongBao />
+      {/* Hiệu ứng + đổi giao diện theo mùa */}
+      <SeasonEffects />
+      <SeasonSwitcher />
     </>
   );
 }
