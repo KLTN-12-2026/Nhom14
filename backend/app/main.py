@@ -24,6 +24,7 @@ from app.routers.quen_mat_khau import router as quen_mat_khau_router
 from app.routers.chatbot import router as chatbot_router
 from app.routers.tai_lieu import router as tai_lieu_router
 from app.routers.dang_ky_xac_thuc import router as dang_ky_xac_thuc_router
+from app.routers.faq import router as faq_router
 from app.routers.vi_bai_dang import (
     router_admin as vi_bai_dang_admin_router,
     router_cong_khai as vi_bai_dang_router,
@@ -72,6 +73,7 @@ app.include_router(quen_mat_khau_router)
 app.include_router(chatbot_router)
 app.include_router(tai_lieu_router)
 app.include_router(dang_ky_xac_thuc_router)
+app.include_router(faq_router)
 app.include_router(vi_bai_dang_router)
 app.include_router(vi_bai_dang_admin_router)
 
