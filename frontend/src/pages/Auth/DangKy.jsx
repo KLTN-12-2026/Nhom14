@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import AuthForm from "../../components/Auth/AuthForm";
 import Navbar from "../../components/Navbar/Navbar";
 import { tb } from "../../services/thongBaoService";
-import { bamMatKhau } from "../../services/authService";
 import { guiMaDangKy, xacThucDangKy } from "../../services/dangKyXacThucService";
 
 const SLIDE_MS = 500;
@@ -123,9 +122,8 @@ export default function DangKy() {
     setSubmitting(true);
 
     try {
-      // Băm mật khẩu ở FE — BE chỉ nhận hash trong payload tạm, không lưu
-      // plaintext và KHÔNG tạo tài khoản cho tới khi xác thực mã thành công.
-      const matKhauHash = await bamMatKhau(password);
+      // Gửi mật khẩu qua HTTPS; BE sẽ băm (Argon2/pwdlib) trước khi lưu tạm,
+      // và chỉ tạo tài khoản thật sau khi xác thực mã thành công.
       const duLieu = {
         ho_ten: hoTen,
         ten_tk: tenTk,
@@ -133,7 +131,7 @@ export default function DangKy() {
         nam_sinh: namSinh,
         gioi_tinh: String(formData.get("gioi_tinh") || ""),
         dien_thoai: dienThoai,
-        mat_khau_hash: matKhauHash,
+        mat_khau: password,
       };
 
       const result = await guiMaDangKy(duLieu);

@@ -243,7 +243,8 @@ export async function khoaTaiKhoan(ten_tk, ly_do = '') {
     );
 
     capNhatCacheNeuCo({ ten_tk, trang_thai: 'Bi_Khoa' });
-    await dongBoNhatKyTuBe().catch(() => {});
+    // Đồng bộ nhật ký ở nền để không làm chậm phản hồi khóa/mở khóa trên UI.
+    void dongBoNhatKyTuBe().catch(() => {});
     return ket_qua;
   } catch (error) {
     if (error.message !== LOI_KHONG_KET_NOI) throw error;
@@ -271,7 +272,8 @@ export async function moKhoaTaiKhoan(ten_tk) {
     );
 
     capNhatCacheNeuCo({ ten_tk, trang_thai: 'Hoat_Dong' });
-    await dongBoNhatKyTuBe().catch(() => {});
+    // Đồng bộ nhật ký ở nền để không làm chậm phản hồi khóa/mở khóa trên UI.
+    void dongBoNhatKyTuBe().catch(() => {});
     return ket_qua;
   } catch (error) {
     if (error.message !== LOI_KHONG_KET_NOI) throw error;

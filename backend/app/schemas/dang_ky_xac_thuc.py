@@ -13,8 +13,9 @@ class GuiMaDangKyRequest(BaseModel):
     dien_thoai: str = Field(min_length=10, max_length=10)
     email: str = Field(min_length=5, max_length=150)
     ten_tk: str = Field(min_length=5, max_length=25)
-    # FE băm Argon2 trước khi gửi — BE không nhận mật khẩu plaintext ở bước 1
-    mat_khau_hash: str = Field(min_length=20)
+    # Nhận mật khẩu plaintext qua HTTPS; BE băm bằng pwdlib (Argon2) trước khi
+    # lưu tạm để không lưu plaintext trong DB tạm / bản ghi chờ xác thực.
+    mat_khau: str = Field(min_length=8, max_length=25)
 
     @field_validator("ten_tk")
     @classmethod
@@ -24,6 +25,16 @@ class GuiMaDangKyRequest(BaseModel):
         if re.search(r"\s", gia_tri) or re.search(r"[À-ỹà-ỹđĐ]", gia_tri):
             raise ValueError(
                 "Tên đăng nhập không được chứa dấu cách hoặc dấu tiếng Việt."
+            )
+        return gia_tri
+
+    @field_validator("mat_khau")
+    @classmethod
+    def kiem_tra_mat_khau(cls, gia_tri: str) -> str:
+        # Khớp quy tắc FE: 8-25 ký tự, không khoảng trắng, không dấu tiếng Việt.
+        if re.search(r"\s", gia_tri) or re.search(r"[À-ỹà-ỹđĐ]", gia_tri):
+            raise ValueError(
+                "Mật khẩu không được chứa dấu cách hoặc dấu tiếng Việt."
             )
         return gia_tri
 

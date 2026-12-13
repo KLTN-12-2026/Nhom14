@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from app.config import email as email_config
 from app.config.database import database
 from app.services.nguoi_dung import DuplicateUserError
+from app.utils.security import hash_password
 
 THOI_HAN_PHUT = 1
 GUI_LAI_GIAY = 60
@@ -54,6 +55,15 @@ async def gui_ma(email: str, payload: dict) -> dict:
             "Email, tên tài khoản hoặc số điện thoại đã được sử dụng."
         )
 
+    # Băm mật khẩu ngay tại BE trước khi lưu tạm (không lưu plaintext).
+    # Hỗ trợ cả luồng mới (mat_khau) lẫn bản ghi cũ (mat_khau_hash).
+    payload_luu = dict(payload)
+    mat_khau = payload_luu.pop("mat_khau", None)
+    if mat_khau:
+        payload_luu["mat_khau_hash"] = hash_password(mat_khau)
+    elif not payload_luu.get("mat_khau_hash"):
+        raise ValueError("Thiếu mật khẩu để đăng ký.")
+
     now = datetime.now(timezone.utc)
     cu = await _yeu_cu_cu(email)
     if cu:
@@ -78,7 +88,7 @@ async def gui_ma(email: str, payload: dict) -> dict:
         "thoi_han": now + timedelta(minutes=THOI_HAN_PHUT),
         "thoi_diem_su_dung": None,
         "ngay_tao": now,
-        "payload": payload,
+        "payload": payload_luu,
     })
 
     if email_config.da_cau_hinh():
@@ -134,6 +144,16 @@ async def xac_thuc_va_tao(email: str, ma: str) -> dict:
     payload = yeu_cau.get("payload") or {}
     from app.services.nguoi_dung import register_user
 
+    mat_khau_hash = payload.get("mat_khau_hash")
+    # Payload cũ (trước khi sửa): FE băm SHA-256 hex và lưu thẳng vào payload.
+    # Hash này không tương thích với verify_password (pwdlib/Argon2) nên không
+    # thể dùng để tạo tài khoản đăng nhập được. Buộc người dùng đăng ký lại.
+    if isinstance(mat_khau_hash, str) and re.fullmatch(r"[a-f0-9]{64}", mat_khau_hash.strip(), re.IGNORECASE):
+        raise MaXacThucDangKyError(
+            "Phiên đăng ký này dùng định dạng mật khẩu cũ không còn hỗ trợ. "
+            "Vui lòng đăng ký lại để tạo tài khoản."
+        )
+
     user = await register_user({
         "ho_ten": payload["ho_ten"],
         "nam_sinh": datetime.fromisoformat(payload["nam_sinh"]).date(),
@@ -141,6 +161,6 @@ async def xac_thuc_va_tao(email: str, ma: str) -> dict:
         "dien_thoai": payload["dien_thoai"],
         "email": email,
         "ten_tk": payload["ten_tk"],
-        "mat_khau_hash": payload["mat_khau_hash"],
+        "mat_khau_hash": mat_khau_hash,
     })
     return user

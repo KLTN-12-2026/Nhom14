@@ -38,7 +38,7 @@ const ngay = (gia_tri) =>
   gia_tri ? new Date(gia_tri).toLocaleString('vi-VN') : '—';
 
 export default function QuanLyNguoiDung() {
-  // Ban đầu: cache BE (nếu có) hoặc danh sách demo cục bộ - render không chờ
+  // Ban đầu: cache BE (nếu có) hoặc danh sách demo cục bộ — render không chờ
   const [nguoi_dung, setNguoiDung] = useState(() => layDanhSachNguoiDung());
   const [bo_loc, setBoLoc] = useState('all');
   const [tu_khoa, setTuKhoa] = useState('');
@@ -47,6 +47,7 @@ export default function QuanLyNguoiDung() {
   const [trang, setTrang] = useState(1);
   const [nhat_ky, setNhatKy] = useState(() => docNhatKy());
   const [trangNhatKy, setTrangNhatKy] = useState(1);
+  const [dangXuLy, setDangXuLy] = useState(null); // ten_tk đang được khóa/mở/đổi quyền
  
   const lam_moi = () => {
     setNguoiDung(layDanhSachNguoiDung());
@@ -94,16 +95,28 @@ export default function QuanLyNguoiDung() {
   );
 
   // Chạy một thao tác quản trị (khóa/mở/đổi quyền) - BE-first, lỗi → toast
-  async function hanh_dong(fn, thong_bao_thanh_cong) {
+  async function hanh_dong(fn, thong_bao_thanh_cong, ten_tk = null) {
+    if (dangXuLy) return;
+    setDangXuLy(ten_tk);
     try {
       await fn();
       tb.thanhCong(thong_bao_thanh_cong);
-      lam_moi();
+      // Cập nhật danh sách ngay từ cache (service đã cập nhật cache sau khi BE trả về).
+      setNguoiDung(layDanhSachNguoiDung());
+      setDangChon(null);
+      setLyDo('');
+      // Đồng bộ nhật ký ở nền để UI không phải chờ request thứ 2.
+      void dongBoNhatKyTuBe()
+        .then(() => {
+          setNhatKy(docNhatKy());
+          setTrangNhatKy(1);
+        })
+        .catch(() => {});
     } catch (error) {
       tb.loi(error.message);
+    } finally {
+      setDangXuLy(null);
     }
-    setDangChon(null);
-    setLyDo('');
   }
 
   return (
@@ -218,11 +231,13 @@ export default function QuanLyNguoiDung() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={dangXuLy === n.ten_tk}
                         onClick={() => {
                           if (n.trang_thai === 'Bi_Khoa') {
                             hanh_dong(
                               () => moKhoaTaiKhoan(n.ten_tk),
-                              `Đã mở khóa tài khoản @${n.ten_tk}.`
+                              `Đã mở khóa tài khoản @${n.ten_tk}.`,
+                              n.ten_tk
                             );
                           } else {
                             setLyDo('');
@@ -230,11 +245,14 @@ export default function QuanLyNguoiDung() {
                           }
                         }}
                       >
-                        {n.trang_thai === 'Bi_Khoa' ? '🔓 Mở khóa' : '🔒 Khóa'}
+                        {dangXuLy === n.ten_tk
+                          ? 'Đang xử lý...'
+                          : (n.trang_thai === 'Bi_Khoa' ? '🔓 Mở khóa' : '🔒 Khóa')}
                       </Button>
                       <Button
                         size="sm"
                         variant={n.vai_tro === 'Quan_Tri_Vien' ? 'danger' : 'primary'}
+                        disabled={dangXuLy === n.ten_tk}
                         onClick={() =>
                           hanh_dong(
                             () => doiVaiTro(
@@ -243,11 +261,14 @@ export default function QuanLyNguoiDung() {
                             ),
                             n.vai_tro === 'Quan_Tri_Vien'
                               ? `Đã thu quyền admin @${n.ten_tk}.`
-                              : `Đã cấp quyền admin @${n.ten_tk}.`
+                              : `Đã cấp quyền admin @${n.ten_tk}.`,
+                            n.ten_tk
                           )
                         }
                       >
-                        {n.vai_tro === 'Quan_Tri_Vien' ? 'Thu quyền' : 'Cấp quyền'}
+                        {dangXuLy === n.ten_tk
+                          ? 'Đang xử lý...'
+                          : (n.vai_tro === 'Quan_Tri_Vien' ? 'Thu quyền' : 'Cấp quyền')}
                       </Button>
                     </div>
                   </td>
@@ -294,9 +315,17 @@ export default function QuanLyNguoiDung() {
                 onChange={(e) => setLyDo(e.target.value)}
               />
               <div className="mt-4 flex justify-end gap-3">
-                <Button variant="outline" onClick={() => setDangChon(null)}>Hủy</Button>
-                <Button variant="danger" onClick={() => hanh_dong(() => khoaTaiKhoan(dang_chon.ten_tk, ly_do), 'Tài khoản bị khóa.')}>
-                  🔒 Xác nhận khóa
+                <Button variant="outline" disabled={!!dangXuLy} onClick={() => setDangChon(null)}>Hủy</Button>
+                <Button
+                  variant="danger"
+                  disabled={!!dangXuLy}
+                  onClick={() => hanh_dong(
+                    () => khoaTaiKhoan(dang_chon.ten_tk, ly_do),
+                    `Tài khoản @${dang_chon.ten_tk} đã bị khóa.`,
+                    dang_chon.ten_tk
+                  )}
+                >
+                  {dangXuLy ? 'Đang xử lý...' : '🔒 Xác nhận khóa'}
                 </Button>
               </div>
             </section>

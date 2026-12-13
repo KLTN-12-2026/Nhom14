@@ -108,9 +108,18 @@ async def login_user(ten_tk: str, mat_khau: str):
     # Mỗi lần đăng nhập tăng "phien" — phiên cũ (mọi thiết bị) sẽ bị từ chối
     # bởi get_current_user khi so sánh số trong token với số trong DB.
     phien_moi = int(user.get("phien", 0)) + 1
+    cap_nhat = {"phien": phien_moi}
+
+    # Nâng cấp tự động các tài khoản cũ bị lưu hash SHA-256 (luồng đăng ký cũ
+    # băm ở FE) sang hash pwdlib/Argon2 chuẩn của hệ thống.
+    mat_khau_luu = user.get("mat_khau") or ""
+    if isinstance(mat_khau_luu, str) and re.fullmatch(r"[a-f0-9]{64}", mat_khau_luu.strip(), re.IGNORECASE):
+        cap_nhat["mat_khau"] = hash_password(mat_khau)
+        cap_nhat["ngay_cap_nhat"] = datetime.now(timezone.utc)
+
     await collection.update_one(
         {"_id": user["_id"]},
-        {"$set": {"phien": phien_moi}},
+        {"$set": cap_nhat},
     )
 
     token = create_access_token({

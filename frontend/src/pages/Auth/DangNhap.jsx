@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AuthForm from "../../components/Auth/AuthForm";
 import Navbar from "../../components/Navbar/Navbar";
@@ -16,6 +16,7 @@ export default function DangNhap() {
   // Đường dẫn người dùng định vào trước khi bị yêu cầu đăng nhập
   // (từ ProtectedRoute, ví dụ /bai-dang/tao-moi).
   const troVe = location.state?.from || "";
+  const thongBaoDangKy = location.state?.thongBao || "";
 
   const thongBaoTheoTuyen = {
     "/bai-dang/tao-moi": "Đăng nhập để tiếp tục tạo bài đăng của bạn.",
@@ -23,6 +24,13 @@ export default function DangNhap() {
     "/thong-tin-ca-nhan": "Đăng nhập để xem thông tin cá nhân.",
     "/doi-mat-khau": "Đăng nhập để đổi mật khẩu.",
   };
+
+  useEffect(() => {
+    if (!thongBaoDangKy) return;
+    tb.thanhCong(thongBaoDangKy);
+    // Xóa state để thông báo không lặp lại khi người dùng refresh / điều hướng lại.
+    navigate(location.pathname, { replace: true, state: {} });
+  }, [thongBaoDangKy, navigate, location.pathname]);
 
   function goToRegister() {
     if (leaving) return;
